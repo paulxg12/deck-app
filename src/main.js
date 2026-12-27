@@ -1,0 +1,236 @@
+const { app, BrowserWindow, ipcMain, dialog, Menu } = require('electron');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const crypto = require('crypto');
+const { createRoom } = require('./room');
+const runs = require('./run');
+const pty = require('node-pty');
+
+// The window can only ask for these. It never supplies a command or a folder.
+// Each agent is pointed at the room for this session only. Tokens travel in the environment, not the command line.
+const AGENTS = {
+  claude: 'claude --mcp-config "$DECK_CLAUDE_MCP"',
+  codex: 'codex -c "mcp_servers.deck.url=\\"$DECK_URL\\"" -c \'mcp_servers.deck.bearer_token_env_var="DECK_TOKEN"\'',
+  antigravity: 'agy --no-server'
+};
+
+let win = null;
+let project = null;
+let room = null;
+const NAMES = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+let roomServer = null;
+let run = null;
+let lead = null; // { agent, status } while you are waiting for a plan
+let files = null; // where this project's room, run and task folders live
+const ptys = new Map();
+
+const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
+
+// Antigravity only reads servers from files, so the project gets a small plugin, kept out of Git.
+function addAntigravityPlugin(root) {
+  const dir = path.join(root, '.agents', 'plugins', 'deck');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ name: 'deck' }));
+  const server = { command: process.execPath, args: [path.join(__dirname, 'bridge.js')], env: { ELECTRON_RUN_AS_NODE: '1' } };
+  fs.writeFileSync(path.join(dir, 'mcp_config.json'), JSON.stringify({ mcpServers: { deck: server } }, null, 2));
+  const exclude = path.resolve(root, runs.git(root, 'rev-parse', '--git-path', 'info/exclude'));
+  const line = '.agents/plugins/deck/';
+  const old = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
+  if (!old.split('\n').includes(line)) {
+    fs.mkdirSync(path.dirname(exclude), { recursive: true });
+    fs.writeFileSync(exclude, `${old}${old && !old.endsWith('\n') ? '\n' : ''}${line}\n`);
+  }
+}
+
+const taskOf = id => run?.tasks.find(t => t.agent === id && fs.existsSync(t.worktree));
+const saveRun = () => { fs.writeFileSync(files.run, JSON.stringify(run)); send('run:changed', run); };
+
+function onPlan(agent, tasks) {
+  if (agent !== lead?.agent) throw new Error('Only the lead the user asked to plan can propose a plan.');
+  const plan = runs.checkPlan(tasks);
+  send('plan:proposed', {
+    tasks: plan,
+    overlaps: runs.overlaps(plan),
+    dirty: Boolean(lead.status),
+    leadChanged: runs.git(project, 'status', '--porcelain') !== lead.status
+  });
+  return 'Sent to the user to approve. Stop here and wait.';
+}
+
+function onUpdate(agent, status, summary) {
+  const task = taskOf(agent);
+  if (!task) throw new Error('You have no task in this run.');
+  if (status !== 'done' && status !== 'blocked') throw new Error('Status is done or blocked.');
+  if (status === 'done') task.changed = runs.commitTask(run, task);
+  task.status = status;
+  task.summary = String(summary ?? '').trim().slice(0, 500);
+  saveRun();
+  const changed = status === 'done' ? ` Changed: ${task.changed.join(', ') || 'nothing'}.` : '';
+  room.add(agent, 'update', `${task.title}: ${status}. ${task.summary.replace(/\.?$/, '.')}${changed}`.slice(0, 1000));
+  return 'Recorded.';
+}
+
+async function openProject(dir) {
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  try {
+    const root = git('rev-parse', '--show-toplevel');
+    let branch = 'no commits yet';
+    try { branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch {}
+    stopAll();
+    project = root;
+    const rooms = path.join(app.getPath('userData'), 'rooms');
+    fs.mkdirSync(rooms, { recursive: true });
+    const key = crypto.createHash('sha256').update(root).digest('hex').slice(0, 16);
+    const file = path.join(rooms, `${key}.json`);
+    files = { run: path.join(rooms, `${key}.run.json`), trees: path.join(app.getPath('userData'), 'worktrees', key) };
+    lead = null;
+    try { run = JSON.parse(fs.readFileSync(files.run, 'utf8')); } catch { run = null; }
+    roomServer?.server.close();
+    room = createRoom({ file, onChange: entries => send('room:entries', entries), onPlan, onUpdate });
+    roomServer = await room.serve(id => send('agent:connected', id));
+    addAntigravityPlugin(root);
+    send('room:entries', room.entries());
+    send('run:changed', run);
+    return { name: path.basename(root), path: root, branch };
+  } catch (e) {
+    console.error(e.message);
+    return { error: `${path.basename(dir)} is not a Git repository. Run "git init" in it, then open it again.` };
+  }
+}
+
+function stop(id) {
+  const term = ptys.get(id);
+  ptys.delete(id);
+  if (term) try { term.kill(); } catch {}
+}
+const stopAll = () => [...ptys.keys()].forEach(stop);
+
+// Running sessions cannot be brought back, so ending them is always your choice.
+async function mayEndSessions(message, button) {
+  if (!ptys.size) return true;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: [button, 'Cancel'], defaultId: 1, cancelId: 1,
+    message, detail: 'Your agents are still running. Their sessions will end. Branches and files stay.'
+  });
+  return response === 0;
+}
+
+ipcMain.handle('project:pick', async () => {
+  const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (res.canceled || !await mayEndSessions('Open the other project?', 'Open project')) return null;
+  return openProject(res.filePaths[0]);
+});
+
+// `deck /path/to/repo` opens that project directly.
+ipcMain.handle('project:initial', () => {
+  const dir = process.argv.slice(app.isPackaged ? 1 : 2).find(a => path.isAbsolute(a));
+  return dir ? openProject(dir) : null;
+});
+
+ipcMain.handle('agent:start', (_, id, cols, rows, withTask) => {
+  if (!project || !Object.hasOwn(AGENTS, id)) return false;
+  stop(id);
+  const task = taskOf(id);
+  // The task goes in as the agent's opening prompt, so nothing is typed into a first-run question.
+  const prompt = task && withTask ? runs.taskPrompt(run, task) : '';
+  const command = AGENTS[id] + (prompt ? (id === 'antigravity' ? ' -i "$DECK_TASK"' : ' -- "$DECK_TASK"') : '');
+  if (task) addAntigravityPlugin(task.worktree);
+  // A login shell, so agents are found even when Deck is opened from Finder.
+  const term = pty.spawn(process.env.SHELL || '/bin/zsh', ['-l', '-i', '-c', `exec ${command}`], {
+    name: 'xterm-256color', cols: cols || 80, rows: rows || 24, cwd: task?.worktree ?? project,
+    env: {
+      ...process.env, COLORTERM: 'truecolor', DECK_TASK: prompt, DECK_URL: roomServer.url, DECK_TOKEN: room.tokenFor(id),
+      DECK_CLAUDE_MCP: JSON.stringify({ mcpServers: { deck: { type: 'http', url: roomServer.url, headers: { Authorization: 'Bearer ${DECK_TOKEN}' } } } })
+    }
+  });
+  ptys.set(id, term);
+  // A replaced terminal must not write into, or end, its successor.
+  term.onData(data => { if (ptys.get(id) === term) send('agent:data', { id, data }); });
+  term.onExit(({ exitCode }) => {
+    if (ptys.get(id) !== term) return;
+    ptys.delete(id);
+    send('agent:exit', { id, exitCode });
+  });
+  return true;
+});
+
+// Each handler returns { error } with a sentence you can act on.
+const safely = fn => (_, ...args) => {
+  if (!project) return { error: 'Open a project first.' };
+  try { return fn(...args) ?? {}; } catch (e) { return { error: e.message.split('\n')[0] }; }
+};
+ipcMain.handle('plan:request', safely((agent, feature) => {
+  if (run) throw new Error('End the current run before planning another.');
+  if (!Object.hasOwn(AGENTS, agent)) throw new Error('Choose a lead.');
+  lead = { agent, status: runs.git(project, 'status', '--porcelain') };
+  return { prompt: runs.planPrompt(String(feature).slice(0, 2000)) };
+}));
+ipcMain.handle('plan:approve', safely(tasks => {
+  if (!lead) throw new Error('There is no plan waiting.');
+  run = runs.startRun(project, files.trees, runs.checkPlan(tasks));
+  lead = null;
+  saveRun();
+  room.add('user', 'note', `Plan approved. ${run.tasks.map(t => `${NAMES[t.agent]}: ${t.title}`).join('; ')}`.slice(0, 1000));
+  return { run };
+}));
+ipcMain.handle('task:done', safely(agent => { onUpdate(agent, 'done', 'Marked done by you.'); }));
+// Ending a run keeps every branch and folder.
+ipcMain.handle('run:end', safely(() => {
+  const ids = run?.tasks.map(t => t.agent) ?? [];
+  ids.forEach(stop);
+  run = null;
+  fs.rmSync(files.run, { force: true });
+  send('run:changed', null);
+  return { ids };
+}));
+
+// Notes and answers typed in the room panel are yours.
+ipcMain.handle('room:post', (_, text, re) => {
+  if (!room) return 'Open a project first.';
+  try {
+    if (re) room.answer('user', Number(re), text); else room.add('user', 'note', text);
+  } catch (e) { return e.message; }
+});
+
+ipcMain.on('agent:write', (_, id, data) => ptys.get(id)?.write(String(data)));
+ipcMain.on('agent:resize', (_, id, cols, rows) => {
+  if (cols > 0 && rows > 0) try { ptys.get(id)?.resize(cols, rows); } catch {}
+});
+ipcMain.handle('agent:stopAll', () => {
+  const ids = [...ptys.keys()];
+  stopAll();
+  return ids;
+});
+
+// No Reload or developer tools: reloading the window would blank every terminal.
+const MENU = [
+  { role: 'appMenu' }, { role: 'editMenu' },
+  { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
+  { role: 'windowMenu' }
+];
+
+// Two copies would write the same room file.
+if (!app.requestSingleInstanceLock()) { console.log('Deck is already open. Quit it with Cmd+Q, then start it again.'); app.exit(); }
+app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
+  win = new BrowserWindow({
+    width: 1360, height: 860, minWidth: 900, minHeight: 560,
+    backgroundColor: '#0d0d0d', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true }
+  });
+  let closing = false;
+  win.on('close', async e => {
+    if (closing || !ptys.size) return;
+    e.preventDefault();
+    if (await mayEndSessions('Quit Deck?', 'Quit')) { closing = true; app.quit(); }
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.loadFile(path.join(__dirname, 'index.html'));
+});
+
+app.on('before-quit', stopAll);
+app.on('window-all-closed', () => app.quit());

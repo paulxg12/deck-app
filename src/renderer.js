@@ -1,0 +1,433 @@
+const AGENTS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
+const NAMES = { ...AGENTS, user: 'You' };
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const icon = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
+const brand = id => icon(`a-${id}`, 'brand');
+// Text from agents and projects only ever enters the page through textContent.
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+};
+const svg = name => { const t = document.createElement('template'); t.innerHTML = name.startsWith('a-') ? brand(name.slice(2)) : icon(name); return t.content.firstChild; };
+
+const panes = {};
+const running = new Set();
+let project = null;
+let run = null;
+let view = 'home';
+let split = false;
+let roomOpen = false;
+let planning = null; // lead id while waiting for a plan
+let plan = null; // the proposal on screen
+let entries = [];
+
+const TERM_THEMES = {
+  dark: { background: '#161616', foreground: '#ededed', cursor: '#ededed' },
+  light: { background: '#ffffff', foreground: '#242220', cursor: '#242220', selectionBackground: '#d0cdca' }
+};
+const theme = () => document.documentElement.dataset.theme;
+
+function makePane(id, name) {
+  const box = el('div', { className: 'term' });
+  const task = el('span', { className: 't' });
+  const state = el('span', { className: 'state', textContent: 'not started' });
+  const done = el('button', { type: 'button', className: 'btn', textContent: 'Mark done', hidden: true });
+  const restart = el('button', { type: 'button', className: 'ib' });
+  const section = el('section', { className: 'pane', ariaLabel: name }, el('div', { className: 'ph' }, svg(`a-${id}`), el('h2', { textContent: name }), task, state, done, restart), box);
+  $('panes').append(section);
+  const term = new Terminal({ fontSize: 12, fontFamily: '"Geist Mono", Menlo, monospace', theme: TERM_THEMES[theme()] });
+  const fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.onData(data => deck.write(id, data));
+  term.onResize(({ cols, rows }) => deck.resize(id, cols, rows));
+  confirmClick(restart, 'Restart and lose this session?', () => running.has(id), () => start(id, true));
+  done.onclick = async () => { const r = await deck.markDone(id); say(r.error); };
+  panes[id] = { term, fit, box, section, state, task, done, restart, asking: false, timer: 0 };
+  drawRestart(id);
+}
+
+const say = text => { $('note').textContent = text ?? ''; };
+
+// Ends a session, so the first click only asks.
+function confirmClick(button, question, needed, action) {
+  let timer;
+  const disarm = () => { clearTimeout(timer); delete button.dataset.armed; button.replaceChildren(...button.saved); };
+  button.addEventListener('click', () => {
+    if (button.dataset.armed) { disarm(); return action(); }
+    if (!needed()) return action();
+    button.saved = [...button.childNodes];
+    button.dataset.armed = '1';
+    button.textContent = question;
+    timer = setTimeout(disarm, 4000);
+  });
+  button.addEventListener('blur', () => { if (button.dataset.armed) disarm(); });
+}
+
+// --- Drawing ---
+
+function taskOf(id) { return run?.tasks.find(t => t.agent === id); }
+
+function tab(id, label, mark, needsYou) {
+  const key = id === 'home' ? '' : ` (⌘${Object.keys(AGENTS).indexOf(id) + 1})`;
+  const b = el('button', { type: 'button', className: 'tab', ariaCurrent: String(split ? id !== 'home' : view === id), title: label + key }, svg(mark), label);
+  b.dataset.k = `tab-${id}`;
+  if (needsYou) b.append(el('i', { className: 'dot' }), el('span', { className: 'sr', textContent: 'needs you' }));
+  b.onclick = () => { if (id !== 'home') split = false; open(id); };
+  return b;
+}
+
+function open(id) {
+  view = id;
+  draw();
+  if (panes[id]) panes[id].term.focus(); else $('message').focus();
+}
+
+function drawTasks() {
+  const list = $('list');
+  if (!run) return list.replaceChildren(el('p', { className: 'none', textContent: planning ? 'Planning…' : 'No tasks yet. Describe a feature and the lead splits it into tasks.' }));
+  const q = $('find').value.trim().toLowerCase();
+  const tasks = run.tasks.filter(t => t.title.toLowerCase().includes(q));
+  const needs = t => t.status === 'blocked' || (t.status === 'working' && panes[t.agent].asking);
+  const groups = [['Needs you', needs], ['Working', t => t.status === 'working' && !needs(t)], ['Done', t => t.status === 'done']];
+  const rows = groups.flatMap(([heading, is]) => {
+    const found = tasks.filter(is);
+    return found.length ? [el('h2', { textContent: heading }), ...found.map(t => {
+      const row = el('button', { type: 'button', className: `row${needs(t) ? ' hot' : ''}`, ariaCurrent: String(view === t.agent), title: t.summary || t.details }, svg(`a-${t.agent}`), el('span', { textContent: t.title }));
+      row.dataset.k = `row-${t.agent}`;
+      if (needs(t)) row.append(el('i', { className: 'dot' }));
+      if (t.status === 'done') row.append(el('small', { className: 'low', textContent: `${t.changed.length} file${t.changed.length === 1 ? '' : 's'}` }), svg('check'));
+      row.onclick = () => { split = false; open(t.agent); };
+      return row;
+    })] : [];
+  });
+  list.replaceChildren(...(rows.length ? rows : [el('p', { className: 'none', textContent: 'No tasks match.' })]));
+}
+
+function draw() {
+  const focused = document.activeElement?.dataset?.k;
+  const home = !project || (!split && view === 'home');
+  $('app').classList.toggle('split', split);
+  $('home').hidden = !home;
+  $('dock').hidden = !project;
+  $('tabs').replaceChildren(...(!project ? [] : home
+    ? [tab('home', 'New feature', 'square-pen')]
+    : Object.entries(AGENTS).map(([id, name]) => tab(id, name, `a-${id}`, panes[id].asking))));
+  for (const [id, p] of Object.entries(panes)) {
+    p.section.classList.toggle('on', !home && view === id);
+    const t = taskOf(id);
+    p.task.textContent = t ? t.title : planning === id ? 'Planning' : '';
+    p.done.hidden = !t || t.status === 'done';
+  }
+  $('toggleSplit').hidden = $('toggleRoom').hidden = !project;
+  $('toggleSplit').ariaPressed = String(split);
+  $('toggleRoom').ariaPressed = String(roomOpen);
+  $('room').hidden = !project || !roomOpen;
+  $('showAgents').disabled = $('newFeature').disabled = !project;
+  $('showAgents').ariaPressed = String(Boolean(project) && !home);
+  $('pick').hidden = $('opts').hidden = !project;
+  $('intro').hidden = $('openBig').hidden = Boolean(project);
+  if (project) {
+    $('ask').textContent = `What should they build in ${project.name}?`;
+    $('open').textContent = `${project.name} (${project.branch})`;
+    $('open').title = `${project.path}\nOpen another project`;
+  }
+  $('pick').replaceChildren(...Object.entries(AGENTS).map(([id, name]) => {
+    const p = panes[id];
+    const b = el('button', { type: 'button', className: running.has(id) ? '' : 'off', title: `Open ${name}` }, svg(`a-${id}`), name);
+    if (p.asking) b.append(el('i', { className: 'dot' }));
+    else if (!running.has(id)) b.append(el('small', { textContent: p.state.textContent }));
+    b.onclick = () => open(id);
+    b.dataset.k = `pick-${id}`;
+    return b;
+  }));
+  const asking = Object.keys(AGENTS).filter(id => panes[id].asking);
+  $('asking').textContent = asking.length ? `${asking.map(id => AGENTS[id]).join(' and ')} ${asking.length > 1 ? 'are' : 'is'} asking you something. Open ${asking.length > 1 ? 'each' : 'it'} to answer.` : '';
+  $('hint').hidden = !home;
+  $('hint').textContent = `${AGENTS[$('lead').value]} plans it, you approve`;
+  $('toLabel').hidden = home;
+  $('message').placeholder = home ? 'Describe a feature…' : $('to').value === 'all' ? 'Message everyone…' : `Message ${AGENTS[$('to').value]}…`;
+  $('send').ariaLabel = home ? 'Plan it' : 'Send';
+  $('send').disabled = running.size === 0;
+  $('plan').hidden = !plan || home;
+  $('endRun').hidden = !run;
+  if (!$('stop').dataset.armed) $('stop').textContent = running.size ? 'Stop all' : 'Start all';
+  $('stop').disabled = !project;
+  $('keys').hidden = home;
+  $('pageTitle').hidden = home;
+  drawTasks();
+  if (focused) document.querySelector(`[data-k="${focused}"]`)?.focus();
+}
+
+function drawRoom() {
+  const section = (heading, kinds, newestFirst) => {
+    let found = entries.filter(e => kinds.includes(e.kind));
+    if (!found.length) return [];
+    if (newestFirst) found = found.reverse();
+    return [el('h3', { textContent: heading }), el('ul', {}, ...found.map(e => {
+      const meta = `#${e.id} ${NAMES[e.by] ?? e.by}${e.to ? ` to ${NAMES[e.to] ?? e.to}` : ''}${e.re ? `, answers #${e.re}` : ''}`;
+      const body = el('div', {}, el('p', { textContent: e.text }), el('small', { textContent: meta }));
+      if (e.kind === 'question' && !entries.some(a => a.re === e.id)) {
+        const b = el('button', { type: 'button', className: 'btn', textContent: 'Answer' });
+        b.onclick = () => setReply(e.id);
+        body.append(b);
+      }
+      return el('li', {}, svg(AGENTS[e.by] ? `a-${e.by}` : 'users'), body);
+    }))];
+  };
+  const all = [...section('Decisions', ['decision']), ...section('Messages', ['question', 'answer', 'note']), ...section('Progress', ['update'], true)];
+  $('entries').replaceChildren(...(all.length ? all : [el('p', { className: 'low', textContent: 'Decisions, questions and progress every agent can see appear here.' })]));
+}
+
+// --- Agents ---
+
+// A stopped agent gets a labelled Start button; a running one a quiet restart icon.
+function drawRestart(id) {
+  const b = panes[id].restart, on = running.has(id);
+  b.className = on ? 'ib' : 'btn';
+  b.title = b.ariaLabel = `${on ? 'Restart' : 'Start'} ${AGENTS[id]}`;
+  b.replaceChildren(on ? svg('rotate-ccw') : 'Start');
+}
+
+function setRunning(id, on, label) {
+  running[on ? 'add' : 'delete'](id);
+  panes[id].state.textContent = label;
+  if (!on) panes[id].asking = false;
+  drawRestart(id);
+  draw();
+}
+
+async function start(id, withTask) {
+  const { term } = panes[id];
+  term.reset();
+  panes[id].asking = false;
+  try {
+    if (await deck.start(id, term.cols, term.rows, withTask)) setRunning(id, true, '');
+  } catch (e) {
+    setRunning(id, false, 'could not start');
+    term.write(`Deck could not start ${AGENTS[id]}.\r\n${e.message}\r\n`);
+  }
+}
+
+// The visible lines of a terminal.
+function screen(term) {
+  const b = term.buffer.active;
+  return Array.from({ length: term.rows }, (_, i) => b.getLine(b.baseY + i)?.translateToString(true) ?? '').join('\n');
+}
+
+// Flags an agent that stopped to ask you something, so you notice it from any view.
+function watch(id) {
+  const p = panes[id];
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => {
+    const asking = running.has(id) && isAsking(screen(p.term));
+    if (asking === p.asking) return;
+    p.asking = asking;
+    if (!asking && $('note').textContent.includes(`${AGENTS[id]} is waiting`)) say('');
+    draw();
+  }, 400);
+}
+
+// Returns why the message did not go, or nothing when it did.
+async function deliver(id, text) {
+  if (!running.has(id)) return `${AGENTS[id]} is not running`;
+  const before = screen(panes[id].term);
+  if (isAsking(before)) return `${AGENTS[id]} is waiting for your answer in its terminal`;
+  deck.write(id, paste(text));
+  for (let i = 0; i < 15; i++) {
+    await wait(100);
+    if (echoed(before, screen(panes[id].term), text)) { deck.write(id, '\r'); panes[id].term.scrollToBottom(); return; }
+  }
+  return `${AGENTS[id]} did not show your message, so Enter was not pressed. Check its terminal`;
+}
+
+async function show(opened) {
+  if (!opened) return;
+  if (opened.error) {
+    $('error').textContent = opened.error;
+    say(project ? opened.error : '');
+    return;
+  }
+  project = opened;
+  planning = plan = null;
+  view = run ? run.tasks[0].agent : 'home';
+  split = false;
+  $('error').textContent = '';
+  say('');
+  await document.fonts.load('12px "Geist Mono"');
+  for (const [id, p] of Object.entries(panes)) {
+    if (!p.term.element) { p.term.open(p.box); new ResizeObserver(() => p.fit.fit()).observe(p.box); }
+    p.fit.fit();
+    start(id);
+  }
+  draw();
+  $('message').focus();
+}
+
+// --- Composer ---
+
+const grow = () => { const t = $('message'); t.style.height = '22px'; t.style.height = `${Math.min(120, t.scrollHeight)}px`; };
+const clearMessage = () => { $('message').value = ''; grow(); };
+
+async function planFeature(feature) {
+  const who = $('lead').value;
+  const { prompt, error } = await deck.requestPlan(who, feature);
+  if (error) return say(error);
+  const held = await deliver(who, prompt);
+  split = false;
+  open(who);
+  if (held) return say(`Not sent: ${held}.`);
+  planning = who;
+  clearMessage();
+  say(`Waiting for ${AGENTS[who]} to propose a plan.`);
+  draw();
+}
+
+async function sendMessage(text) {
+  const to = $('to').value;
+  const ids = to === 'all' ? [...running] : [to];
+  const held = (await Promise.all(ids.map(id => deliver(id, text)))).filter(Boolean);
+  say(held.length ? `Not sent: ${held.join('. ')}.` : '');
+  if (held.length < ids.length) clearMessage();
+}
+
+$('composer').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('message').value.trim();
+  if (!text || $('send').disabled) return;
+  const home = !split && view === 'home';
+  $('send').disabled = true;
+  await (home ? planFeature(text) : sendMessage(text));
+  $('send').disabled = running.size === 0;
+};
+$('message').oninput = grow;
+$('message').onkeydown = e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('composer').requestSubmit(); }
+};
+
+// --- Plan ---
+
+function taskEditor(task, number) {
+  const agent = el('select', { ariaLabel: `Who does task ${number}` }, ...Object.entries(AGENTS).map(([id, name]) => new Option(name, id)));
+  agent.value = task.agent;
+  const title = el('input', { ariaLabel: `Task ${number} title`, maxLength: 100, value: task.title });
+  const details = el('textarea', { ariaLabel: `Task ${number} details`, rows: 2, maxLength: 2000, value: task.details });
+  const remove = el('button', { type: 'button', className: 'ib', ariaLabel: `Remove task ${number}` }, svg('x'));
+  const mark = el('span', {}, svg(`a-${task.agent}`));
+  const box = el('div', { className: 'plantask' }, el('div', { className: 'pt' }, mark, title, agent, remove), details);
+  if (task.files.length) box.append(el('small', { textContent: `Expects to edit: ${task.files.join(', ')}` }));
+  agent.onchange = () => mark.replaceChildren(svg(`a-${agent.value}`));
+  remove.onclick = () => box.remove();
+  box.read = () => ({ agent: agent.value, title: title.value, details: details.value, files: task.files });
+  return box;
+}
+
+deck.onPlan(({ tasks, overlaps, dirty, leadChanged }) => {
+  plan = tasks;
+  $('warn').textContent = [
+    leadChanged && 'Files changed in your project while the lead was planning. Check them.',
+    dirty && 'You have uncommitted changes. Agents will not see them.',
+    overlaps.length && `More than one task expects to edit ${overlaps.join(', ')}.`
+  ].filter(Boolean).join(' ');
+  $('plantasks').replaceChildren(...tasks.map((t, i) => taskEditor(t, i + 1)));
+  split = false;
+  say('');
+  open(planning ?? $('lead').value);
+});
+confirmClick($('discard'), 'Discard this plan?', () => true, () => { plan = planning = null; say(''); draw(); });
+$('approve').onclick = async () => {
+  const tasks = [...$('plantasks').children].map(box => box.read());
+  const result = await deck.approvePlan(tasks);
+  if (result.error) { $('warn').textContent = result.error; return; }
+  plan = planning = null;
+  run = result.run;
+  split = run.tasks.length > 1;
+  roomOpen = window.innerWidth > 1500 || (!split && window.innerWidth > 1100);
+  view = run.tasks[0].agent;
+  say('');
+  draw();
+  for (const t of run.tasks) start(t.agent, true);
+};
+
+// --- Room, run and chrome ---
+
+let replyTo = null;
+function setReply(id) {
+  replyTo = id;
+  $('replying').hidden = !id;
+  $('replying').querySelector('span').textContent = id ? `Answering #${id}` : '';
+  if (id) $('entry').focus();
+}
+$('replying').querySelector('button').onclick = () => setReply(null);
+$('post').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('entry').value.trim();
+  if (!text) return;
+  const error = await deck.post(text, replyTo);
+  if (error) return say(error);
+  $('entry').value = '';
+  setReply(null);
+};
+
+deck.onRoom(next => {
+  const last = next.at(-1);
+  if (last && next.length > entries.length && entries.length) $('announce').textContent = `${NAMES[last.by] ?? last.by}: ${last.text}`;
+  entries = next;
+  drawRoom();
+});
+deck.onConnected(id => { if (running.has(id)) panes[id].state.textContent = 'in the room'; });
+deck.onRun(next => { run = next; draw(); });
+deck.onData(({ id, data }) => panes[id].term.write(data, () => watch(id)));
+deck.onExit(({ id, exitCode }) => setRunning(id, false, exitCode === 127 ? 'not installed. Install it, then press Start' : `exited (${exitCode})`));
+
+$('open').onclick = $('openBig').onclick = async () => show(await deck.pick());
+confirmClick($('stop'), 'Stop all agents?', () => running.size > 0, async () => {
+  if (!running.size) return Object.keys(AGENTS).forEach(id => start(id, true));
+  (await deck.stopAll()).forEach(id => setRunning(id, false, 'stopped'));
+  draw();
+});
+confirmClick($('endRun'), 'Stop task agents and end run?', () => true, async () => {
+  const { ids, error } = await deck.endRun();
+  if (error) return say(error);
+  split = false;
+  view = 'home';
+  say('Run ended. Its work is on the deck/ branches.');
+  draw();
+  ids.forEach(id => start(id));
+});
+$('toggleSide').onclick = () => { $('toggleSide').ariaPressed = String(!$('app').classList.toggle('noside')); };
+$('toggleSplit').onclick = () => { split = !split; if (split) { if (view === 'home') view = 'claude'; if (window.innerWidth < 1500) roomOpen = false; } draw(); };
+$('toggleRoom').onclick = () => { roomOpen = !roomOpen; draw(); };
+$('showAgents').onclick = () => open(view === 'home' ? $('lead').value : view);
+$('newFeature').onclick = () => { split = false; open('home'); };
+$('find').oninput = drawTasks;
+$('lead').onchange = $('to').onchange = draw;
+
+function setTheme(name) {
+  document.documentElement.dataset.theme = name;
+  localStorage.setItem('theme', name);
+  for (const p of Object.values(panes)) p.term.options.theme = TERM_THEMES[name];
+}
+$('theme').onclick = () => setTheme(theme() === 'dark' ? 'light' : 'dark');
+
+document.addEventListener('keydown', e => {
+  if (!e.metaKey || e.altKey || e.ctrlKey || !project) return;
+  const id = Object.keys(AGENTS)[Number(e.key) - 1];
+  if (id) { split = false; open(id); }
+  else if (e.key === 'l') $('message').focus();
+  else if (e.key === 'n') { split = false; open('home'); }
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('unhandledrejection', e => say(`Something went wrong: ${e.reason?.message ?? e.reason}`));
+
+for (const [id, name] of Object.entries(AGENTS)) {
+  makePane(id, name);
+  $('lead').add(new Option(name, id));
+  $('to').add(new Option(name, id));
+}
+setTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
+drawRoom();
+draw();
+deck.initial().then(show);

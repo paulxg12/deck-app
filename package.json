@@ -1,0 +1,22 @@
+{
+  "name": "deck",
+  "productName": "Deck",
+  "version": "0.1.0",
+  "description": "Run Claude Code, Codex and Antigravity side by side on one project.",
+  "license": "MIT",
+  "private": true,
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
+    "node-pty": "^1.0.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
