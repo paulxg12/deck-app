@@ -24,6 +24,8 @@ let run = null;
 let lead = null; // { agent, status } while you are waiting for a plan
 let files = null; // where this project's room, run and task folders live
 const ptys = new Map();
+let review = null; // the combined result you are looking at
+let tests = null; // your test command, while it runs
 
 const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 
@@ -44,6 +46,13 @@ function addAntigravityPlugin(root) {
 }
 
 const taskOf = id => run?.tasks.find(t => t.agent === id && fs.existsSync(t.worktree));
+// The combined copy no longer matches the tasks.
+function dropReview() {
+  tests?.stop();
+  if (!review) return;
+  review = null;
+  send('review:stale');
+}
 const saveRun = () => { fs.writeFileSync(files.run, JSON.stringify(run)); send('run:changed', run); };
 
 function onPlan(agent, tasks) {
@@ -65,6 +74,7 @@ function onUpdate(agent, status, summary) {
   if (status === 'done') task.changed = runs.commitTask(run, task);
   task.status = status;
   task.summary = String(summary ?? '').trim().slice(0, 500);
+  dropReview();
   saveRun();
   const changed = status === 'done' ? ` Changed: ${task.changed.join(', ') || 'nothing'}.` : '';
   room.add(agent, 'update', `${task.title}: ${status}. ${task.summary.replace(/\.?$/, '.')}${changed}`.slice(0, 1000));
@@ -78,12 +88,13 @@ async function openProject(dir) {
     let branch = 'no commits yet';
     try { branch = git('rev-parse', '--abbrev-ref', 'HEAD'); } catch {}
     stopAll();
+    dropReview();
     project = root;
     const rooms = path.join(app.getPath('userData'), 'rooms');
     fs.mkdirSync(rooms, { recursive: true });
     const key = crypto.createHash('sha256').update(root).digest('hex').slice(0, 16);
     const file = path.join(rooms, `${key}.json`);
-    files = { run: path.join(rooms, `${key}.run.json`), trees: path.join(app.getPath('userData'), 'worktrees', key) };
+    files = { run: path.join(rooms, `${key}.run.json`), test: path.join(rooms, `${key}.test.txt`), trees: path.join(app.getPath('userData'), 'worktrees', key) };
     lead = null;
     try { run = JSON.parse(fs.readFileSync(files.run, 'utf8')); } catch { run = null; }
     roomServer?.server.close();
@@ -178,11 +189,72 @@ ipcMain.handle('task:done', safely(agent => { onUpdate(agent, 'done', 'Marked do
 // Ending a run keeps every branch and folder.
 ipcMain.handle('run:end', safely(() => {
   const ids = run?.tasks.map(t => t.agent) ?? [];
+  dropReview();
+  if (run) runs.removeCombined(project, files.trees, run);
   ids.forEach(stop);
+  forgetRun();
+  return { ids };
+}));
+function forgetRun() {
   run = null;
   fs.rmSync(files.run, { force: true });
   send('run:changed', null);
-  return { ids };
+}
+
+const savedCommand = () => { try { return fs.readFileSync(files.test, 'utf8'); } catch { return ''; } };
+ipcMain.handle('run:combine', safely(() => {
+  if (!run) throw new Error('There is no run to combine.');
+  tests?.stop();
+  review = null;
+  const result = runs.combine(project, files.trees, run);
+  saveRun();
+  if (result.conflict) return result;
+  review = result;
+  return { review: { target: result.target, files: result.files, diff: result.diff, command: savedCommand() } };
+}));
+// The agent goes back to work to resolve a conflict.
+ipcMain.handle('task:reopen', safely(agent => {
+  const task = taskOf(agent);
+  if (!task) throw new Error('You have no task in this run.');
+  task.status = 'working';
+  saveRun();
+}));
+ipcMain.handle('run:test', async (_, text) => {
+  const command = String(text ?? '').trim();
+  if (!review) return { error: 'Combine the tasks first.' };
+  if (tests) return { error: 'Tests are already running.' };
+  if (!command || command.length > 500) return { error: 'Enter a test command under 500 characters.' };
+  // A command you have not approved before is shown to you by macOS, not only by the window.
+  if (command !== savedCommand()) {
+    const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Run', 'Cancel'], defaultId: 1, cancelId: 1, message: 'Run this test command on your Mac?', detail: command });
+    if (response !== 0 || !review) return { cancelled: true };
+    fs.writeFileSync(files.test, command);
+  }
+  const tested = review;
+  const running = tests = runs.runTests(tested.worktree, command);
+  const result = await running.done;
+  if (tests === running) tests = null;
+  if (review !== tested) return { error: 'The tasks changed while testing. Combine again.' };
+  tested.passed = result.ok;
+  return result;
+});
+ipcMain.handle('run:stopTests', () => { tests?.stop(); });
+ipcMain.handle('run:merge', safely(untested => {
+  if (!review || !run) throw new Error('Combine the tasks first.');
+  if (tests) throw new Error('Wait for the tests to finish.');
+  if (review.passed === false) throw new Error('The tests failed, so nothing was merged.');
+  if (!review.passed && untested !== true) throw new Error('Run the tests first.');
+  const { target } = review;
+  runs.merge(project, review);
+  const ids = run.tasks.map(t => t.agent);
+  ids.forEach(stop);
+  room.add('user', 'note', `Merged into ${target}: ${run.tasks.map(t => t.title).join('; ')}`.slice(0, 1000));
+  review = null;
+  runs.removeCombined(project, files.trees, run);
+  // Its commits are on your branch now.
+  try { runs.git(project, 'branch', '-d', `deck/${run.id}-run`); } catch {}
+  forgetRun();
+  return { ids, target };
 }));
 
 // Notes and answers typed in the room panel are yours.
@@ -199,6 +271,7 @@ ipcMain.on('agent:resize', (_, id, cols, rows) => {
 });
 ipcMain.handle('agent:stopAll', () => {
   const ids = [...ptys.keys()];
+  tests?.stop();
   stopAll();
   return ids;
 });
@@ -216,6 +289,8 @@ app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.fo
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(Menu.buildFromTemplate(MENU));
+  // Started from the terminal, the Dock would show Electron's icon.
+  app.dock?.setIcon(path.join(__dirname, '..', 'assets', 'Deck.png'));
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 560,
     backgroundColor: '#0d0d0d', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 },
@@ -232,5 +307,5 @@ app.whenReady().then(() => {
   win.loadFile(path.join(__dirname, 'index.html'));
 });
 
-app.on('before-quit', stopAll);
+app.on('before-quit', () => { tests?.stop(); stopAll(); });
 app.on('window-all-closed', () => app.quit());

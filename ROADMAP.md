@@ -6,8 +6,9 @@ Goal: one request to three agents, and one tested change that only you can merge
 2. **Shared room.** Done. A decision posted by one agent is read by another.
 3. **Plan and isolate.** Built. Tasks run on separate branches without touching yours. Still to see:
    a full run finishing with all three real agents.
-4. **Combine, test, merge.** Next. Finished work merges into a run branch, your test command runs, you
-   read the diff and press Merge. A conflict or failing test leaves your branch unchanged.
+4. **Combine, test, merge.** Built. Finished work merges into a run branch, you read the diff, run your
+   test command and press Merge. A conflict or failing test leaves your branch unchanged. Still to see:
+   a run with real agents.
 5. **Ship.** A downloadable DMG. It will be unsigned at first, so macOS asks you to approve it.
 
 ## Rules that stay

@@ -22,6 +22,10 @@ let roomOpen = false;
 let planning = null; // lead id while waiting for a plan
 let plan = null; // the proposal on screen
 let entries = [];
+let review = null; // the combined result
+let conflict = null;
+let testing = false;
+let passed = null; // null until the tests have run
 
 const TERM_THEMES = {
   dark: { background: '#161616', foreground: '#ededed', cursor: '#ededed' },
@@ -70,18 +74,18 @@ function confirmClick(button, question, needed, action) {
 function taskOf(id) { return run?.tasks.find(t => t.agent === id); }
 
 function tab(id, label, mark, needsYou) {
-  const key = id === 'home' ? '' : ` (⌘${Object.keys(AGENTS).indexOf(id) + 1})`;
-  const b = el('button', { type: 'button', className: 'tab', ariaCurrent: String(split ? id !== 'home' : view === id), title: label + key }, svg(mark), label);
+  const key = id in AGENTS ? ` (⌘${Object.keys(AGENTS).indexOf(id) + 1})` : '';
+  const b = el('button', { type: 'button', className: 'tab', ariaCurrent: String(split ? id in AGENTS : view === id), title: label + key }, svg(mark), label);
   b.dataset.k = `tab-${id}`;
   if (needsYou) b.append(el('i', { className: 'dot' }), el('span', { className: 'sr', textContent: 'needs you' }));
-  b.onclick = () => { if (id !== 'home') split = false; open(id); };
+  b.onclick = () => { if (id in AGENTS) split = false; open(id); };
   return b;
 }
 
 function open(id) {
   view = id;
   draw();
-  if (panes[id]) panes[id].term.focus(); else $('message').focus();
+  if (panes[id]) panes[id].term.focus(); else $(id === 'review' ? 'reviewTitle' : 'message').focus();
 }
 
 function drawTasks() {
@@ -107,15 +111,19 @@ function drawTasks() {
 
 function draw() {
   const focused = document.activeElement?.dataset?.k;
+  if (view === 'review' && !run) view = 'home';
   const home = !project || (!split && view === 'home');
+  const reviewing = Boolean(project) && !split && view === 'review';
   $('app').classList.toggle('split', split);
   $('home').hidden = !home;
-  $('dock').hidden = !project;
-  $('tabs').replaceChildren(...(!project ? [] : home
+  $('review').hidden = !reviewing;
+  $('dock').hidden = !project || reviewing;
+  $('reviewRun').hidden = !run || run.tasks.some(t => t.status !== 'done') || reviewing;
+  $('tabs').replaceChildren(...(!project ? [] : reviewing ? [tab('review', 'Review', 'check')] : home
     ? [tab('home', 'New feature', 'square-pen')]
     : Object.entries(AGENTS).map(([id, name]) => tab(id, name, `a-${id}`, panes[id].asking))));
   for (const [id, p] of Object.entries(panes)) {
-    p.section.classList.toggle('on', !home && view === id);
+    p.section.classList.toggle('on', !home && !reviewing && view === id);
     const t = taskOf(id);
     p.task.textContent = t ? t.title : planning === id ? 'Planning' : '';
     p.done.hidden = !t || t.status === 'done';
@@ -125,7 +133,7 @@ function draw() {
   $('toggleRoom').ariaPressed = String(roomOpen);
   $('room').hidden = !project || !roomOpen;
   $('showAgents').disabled = $('newFeature').disabled = !project;
-  $('showAgents').ariaPressed = String(Boolean(project) && !home);
+  $('showAgents').ariaPressed = String(Boolean(project) && !home && !reviewing);
   $('pick').hidden = $('opts').hidden = !project;
   $('intro').hidden = $('openBig').hidden = Boolean(project);
   if (project) {
@@ -155,7 +163,7 @@ function draw() {
   if (!$('stop').dataset.armed) $('stop').textContent = running.size ? 'Stop all' : 'Start all';
   $('stop').disabled = !project;
   $('keys').hidden = home;
-  $('pageTitle').hidden = home;
+  $('pageTitle').hidden = home || reviewing;
   drawTasks();
   if (focused) document.querySelector(`[data-k="${focused}"]`)?.focus();
 }
@@ -251,6 +259,7 @@ async function show(opened) {
   }
   project = opened;
   planning = plan = null;
+  clearReview();
   view = run ? run.tasks[0].agent : 'home';
   split = false;
   $('error').textContent = '';
@@ -343,12 +352,115 @@ $('approve').onclick = async () => {
   plan = planning = null;
   run = result.run;
   split = run.tasks.length > 1;
+  clearReview();
   roomOpen = window.innerWidth > 1500 || (!split && window.innerWidth > 1100);
   view = run.tasks[0].agent;
   say('');
   draw();
   for (const t of run.tasks) start(t.agent, true);
 };
+
+// --- Review ---
+
+function clearReview() {
+  review = conflict = passed = null;
+  testing = false;
+}
+
+function drawDiff(text) {
+  const all = text ? text.split('\n') : [];
+  const kind = line => /^(diff --git|index |--- |\+\+\+ )/.test(line) ? 'file' : line[0] === '+' ? 'add' : line[0] === '-' ? 'del' : line[0] === '@' ? 'hunk' : '';
+  const rows = all.slice(0, 3000).map(line => el('span', { className: kind(line), textContent: `${line}\n` }));
+  if (all.length > 3000) rows.push(el('span', { className: 'hunk', textContent: 'Diff cut at 3000 lines. See the rest with git diff.' }));
+  $('diff').replaceChildren(...(rows.length ? rows : [el('span', { textContent: 'The tasks changed no files.' })]));
+}
+
+function drawReview(status) {
+  if (status !== undefined) $('reviewStatus').textContent = status;
+  $('reviewBody').hidden = !review;
+  $('conflict').hidden = !conflict;
+  if (conflict) {
+    $('conflict').querySelector('p').textContent = `“${conflict.title}” clashes with the rest in ${conflict.files.join(', ')}. Your branch is unchanged.`;
+    $('resolve').textContent = `Ask ${AGENTS[conflict.agent]} to resolve it`;
+  }
+  $('runTests').textContent = testing ? 'Stop tests' : 'Run tests';
+  $('testCommand').disabled = testing;
+  $('merge').hidden = !review;
+  $('merge').disabled = testing || passed === false;
+  if (!$('merge').dataset.armed) $('merge').textContent = `Merge into ${review?.target}`;
+  $('recombine').disabled = testing;
+}
+
+async function combine() {
+  clearReview();
+  $('testOutput').hidden = true;
+  split = false;
+  view = 'review';
+  draw();
+  drawReview('Combining…');
+  const result = await deck.combine();
+  if (result.error) return drawReview(result.error);
+  if (result.conflict) conflict = result.conflict;
+  else {
+    review = result.review;
+    drawDiff(review.diff);
+    $('testCommand').value = review.command;
+  }
+  drawReview(review ? `${review.files.length} file${review.files.length === 1 ? '' : 's'} changed. Your branch changes only when you merge.` : 'These tasks could not be combined.');
+  $('reviewTitle').focus();
+}
+$('reviewRun').onclick = $('recombine').onclick = combine;
+
+$('resolve').onclick = async () => {
+  const { agent, branch } = conflict;
+  const held = await deliver(agent, `Your task conflicts with another one. In this folder run "git merge ${branch}", resolve the conflicts keeping what both tasks intended, then call update_task with status "done". Do not push.`);
+  if (held) return drawReview(`Not sent: ${held}.`);
+  const { error } = await deck.reopen(agent);
+  if (error) return drawReview(error);
+  conflict = null;
+  split = false;
+  open(agent);
+  say(`${AGENTS[agent]} is resolving the conflict. Review again when it is done.`);
+};
+
+$('testForm').onsubmit = async e => {
+  e.preventDefault();
+  if (testing) return deck.stopTests();
+  const tested = review;
+  testing = true;
+  passed = null;
+  $('testOutput').hidden = true;
+  drawReview('Running your tests…');
+  const result = await deck.test($('testCommand').value);
+  testing = false;
+  if (review !== tested) return;
+  if (result.cancelled) return drawReview('Tests were not run.');
+  if (result.error) return drawReview(result.error);
+  passed = result.ok;
+  $('testOutput').textContent = result.output;
+  $('testOutput').hidden = false;
+  $('testOutput').scrollTop = $('testOutput').scrollHeight;
+  drawReview(passed ? 'Tests passed.' : 'Tests did not pass, so merging is off. Your branch is unchanged.');
+};
+$('testCommand').oninput = () => { if (passed !== null) { passed = null; drawReview('The command changed. Run the tests again.'); } };
+
+async function mergeRun() {
+  const { ids, target, error } = await deck.merge(passed === null);
+  if (error) return drawReview(error);
+  clearReview();
+  split = false;
+  view = 'home';
+  draw();
+  $('reviewStatus').textContent = '';
+  say(`Merged into ${target}. Nothing was pushed.`);
+  ids.forEach(id => start(id));
+}
+confirmClick($('merge'), 'Merge without passing tests?', () => passed !== true, mergeRun);
+
+deck.onStale(() => {
+  clearReview();
+  drawReview('A task changed after combining. Combine again.');
+});
 
 // --- Room, run and chrome ---
 
@@ -397,9 +509,9 @@ confirmClick($('endRun'), 'Stop task agents and end run?', () => true, async () 
   ids.forEach(id => start(id));
 });
 $('toggleSide').onclick = () => { $('toggleSide').ariaPressed = String(!$('app').classList.toggle('noside')); };
-$('toggleSplit').onclick = () => { split = !split; if (split) { if (view === 'home') view = 'claude'; if (window.innerWidth < 1500) roomOpen = false; } draw(); };
+$('toggleSplit').onclick = () => { split = !split; if (split) { if (!(view in AGENTS)) view = 'claude'; if (window.innerWidth < 1500) roomOpen = false; } draw(); };
 $('toggleRoom').onclick = () => { roomOpen = !roomOpen; draw(); };
-$('showAgents').onclick = () => open(view === 'home' ? $('lead').value : view);
+$('showAgents').onclick = () => open(view in AGENTS ? view : $('lead').value);
 $('newFeature').onclick = () => { split = false; open('home'); };
 $('find').oninput = drawTasks;
 $('lead').onchange = $('to').onchange = draw;

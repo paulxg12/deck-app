@@ -68,6 +68,7 @@
       <button class="ib" id="newFeature" type="button" aria-label="New feature" title="New feature" disabled><svg><use href="#square-pen"/></svg></button>
     </div>
     <div id="list"></div>
+    <button class="btn pri" id="reviewRun" type="button" hidden>Review and merge</button>
     <button class="btn" id="endRun" type="button" hidden>End run, keep branches</button>
     <button class="foot" id="open" type="button">Open project</button>
   </div>
@@ -84,6 +85,18 @@
         <div class="opts" id="opts" hidden><label>Lead <select id="lead"></select></label></div>
         <button class="btn pri" id="openBig" type="button">Open project</button>
         <p id="error" role="alert"></p>
+      </div></div>
+      <div id="review" hidden><div>
+        <h1 id="reviewTitle" tabindex="-1">Review and merge</h1>
+        <p id="reviewStatus" role="status"></p>
+        <div id="conflict" hidden><p></p><button class="btn pri" id="resolve" type="button"></button></div>
+        <div id="reviewBody" hidden>
+          <pre id="diff" tabindex="0" aria-label="Changes"></pre>
+          <form id="testForm"><label for="testCommand">Test command</label><input id="testCommand" maxlength="500" placeholder="npm test" spellcheck="false" autocomplete="off"><button class="btn" id="runTests">Run tests</button></form>
+          <p class="low">Runs in a fresh copy without installed packages. If your tests need them, include the install step: npm ci &amp;&amp; npm test</p>
+          <pre id="testOutput" tabindex="0" aria-label="Test output" hidden></pre>
+        </div>
+        <div class="ra"><button class="btn pri" id="merge" type="button" hidden></button><button class="btn" id="recombine" type="button">Combine again</button></div>
       </div></div>
     </div>
     <section id="plan" aria-label="Proposed plan" hidden>

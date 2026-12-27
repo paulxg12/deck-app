@@ -3,12 +3,12 @@
 :root{
   --frame:#0d0d0d;--side:#0f0f0f;--pane:#161616;--raise:#1f1f1f;--comp:#232323;--sel:#1f1f1f;--hover:#181818;--tab:#292929;
   --line:#262626;--line2:#333;--ink:#ededed;--mid:#a3a3a3;--low:#929292;--faint:#4a4a4a;
-  --amber:#f4cf45;--claude:#d97757;--brand:#2348e5;--bone:#ece8da;color-scheme:dark
+  --amber:#f4cf45;--add:#7fce8a;--del:#f0898b;--claude:#d97757;--brand:#2348e5;--bone:#ece8da;color-scheme:dark
 }
 [data-theme=light]{
   --frame:#e9e8e6;--side:#f1f0ee;--pane:#fff;--raise:#f3f2f0;--comp:#fff;--sel:#e2e0de;--hover:#e9e7e5;--tab:#fff;
   --line:#e2e0de;--line2:#d0cdca;--ink:#242220;--mid:#5c5957;--low:#605d5a;--faint:#b5b1ae;
-  --amber:#9a5b00;--claude:#c15f3c;color-scheme:light
+  --amber:#9a5b00;--add:#1d6b2f;--del:#b3261e;--claude:#c15f3c;color-scheme:light
 }
 *{box-sizing:border-box;margin:0;padding:0}
 body{height:100vh;overflow:hidden;font:13px/1.5 "Geist",system-ui,sans-serif;background:var(--frame);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -85,6 +85,20 @@ button[data-armed]{color:var(--amber);border-color:var(--amber)}
 #asking{margin-top:10px}#asking:empty,#error:empty,#warn:empty,#note:empty{display:none}#error{margin-top:12px}
 .opts{margin-top:14px;color:var(--mid)}.opts label{display:flex;gap:8px;align-items:center}
 .opts select,.pt select{height:28px;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:0 6px}
+
+#review{position:absolute;inset:0;background:var(--pane);overflow:auto;padding:18px 24px 24px}
+#review>div{max-width:860px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+#review h1{font-size:18px}
+#reviewStatus{color:var(--mid)}#reviewStatus:empty{display:none}
+#conflict{display:flex;flex-direction:column;align-items:flex-start;gap:10px;color:var(--amber)}
+#reviewBody{display:flex;flex-direction:column;gap:10px}
+#review pre{font:12px/1.55 "Geist Mono",Menlo,monospace;border:1px solid var(--line2);border-radius:8px;padding:10px 12px;overflow:auto;max-height:48vh;tab-size:4}
+#review #testOutput{max-height:200px;white-space:pre-wrap;overflow-wrap:anywhere}
+#diff .add{color:var(--add)}#diff .del{color:var(--del)}#diff .hunk{color:var(--low)}#diff .file{font-weight:600}
+#testForm{display:flex;align-items:center;gap:8px}
+#testCommand{flex:1;min-width:0;height:28px;background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:0 8px;font-family:"Geist Mono",Menlo,monospace;font-size:12px}
+.ra{display:flex;gap:8px;flex-wrap:wrap}
+#reviewRun{flex:none}
 
 #plan{flex:none;max-height:58%;overflow:auto;width:calc(100% - 48px);max-width:680px;margin:8px auto 0;border:1px solid var(--line2);border-radius:9px}
 #warn{padding:9px 12px;border-bottom:1px solid var(--line)}
