@@ -5,20 +5,16 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { createRoom } = require('./room');
 const runs = require('./run');
+const { shell, agentCommand, promptText } = require('./platform');
+const { checkRequest, explain } = require('./explain');
 const pty = require('node-pty');
 
 // The window can only ask for these. It never supplies a command or a folder.
-// Each agent is pointed at the room for this session only. Tokens travel in the environment, not the command line.
-const AGENTS = {
-  claude: 'claude --mcp-config "$DECK_CLAUDE_MCP"',
-  codex: 'codex -c "mcp_servers.deck.url=\\"$DECK_URL\\"" -c \'mcp_servers.deck.bearer_token_env_var="DECK_TOKEN"\'',
-  antigravity: 'agy --no-server'
-};
+const NAMES = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 
 let win = null;
 let project = null;
 let room = null;
-const NAMES = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 let roomServer = null;
 let run = null;
 let lead = null; // { agent, status } while you are waiting for a plan
@@ -26,6 +22,7 @@ let files = null; // where this project's room, run and task folders live
 const ptys = new Map();
 let review = null; // the combined result you are looking at
 let tests = null; // your test command, while it runs
+let explaining = null; // the explanation being written
 
 const send = (channel, payload) => { if (win && !win.isDestroyed()) win.webContents.send(channel, payload); };
 
@@ -94,12 +91,14 @@ async function openProject(dir) {
     fs.mkdirSync(rooms, { recursive: true });
     const key = crypto.createHash('sha256').update(root).digest('hex').slice(0, 16);
     const file = path.join(rooms, `${key}.json`);
-    files = { run: path.join(rooms, `${key}.run.json`), test: path.join(rooms, `${key}.test.txt`), trees: path.join(app.getPath('userData'), 'worktrees', key) };
+    files = { mcp: path.join(rooms, `${key}.mcp.json`), run: path.join(rooms, `${key}.run.json`), test: path.join(rooms, `${key}.test.txt`), trees: path.join(app.getPath('userData'), 'worktrees', key) };
     lead = null;
     try { run = JSON.parse(fs.readFileSync(files.run, 'utf8')); } catch { run = null; }
     roomServer?.server.close();
     room = createRoom({ file, onChange: entries => send('room:entries', entries), onPlan, onUpdate });
     roomServer = await room.serve(id => send('agent:connected', id));
+    // Holds the room's address. Claude Code fills in the token from its environment.
+    fs.writeFileSync(files.mcp, JSON.stringify({ mcpServers: { deck: { type: 'http', url: roomServer.url, headers: { Authorization: 'Bearer ${DECK_TOKEN}' } } } }));
     addAntigravityPlugin(root);
     send('room:entries', room.entries());
     send('run:changed', run);
@@ -140,20 +139,19 @@ ipcMain.handle('project:initial', () => {
 });
 
 ipcMain.handle('agent:start', (_, id, cols, rows, withTask) => {
-  if (!project || !Object.hasOwn(AGENTS, id)) return false;
+  if (!project || !Object.hasOwn(NAMES, id)) return false;
   stop(id);
   const task = taskOf(id);
   // The task goes in as the agent's opening prompt, so nothing is typed into a first-run question.
   const prompt = task && withTask ? runs.taskPrompt(run, task) : '';
-  const command = AGENTS[id] + (prompt ? (id === 'antigravity' ? ' -i "$DECK_TASK"' : ' -- "$DECK_TASK"') : '');
   if (task) addAntigravityPlugin(task.worktree);
-  // A login shell, so agents are found even when Deck is opened from Finder.
-  const term = pty.spawn(process.env.SHELL || '/bin/zsh', ['-l', '-i', '-c', `exec ${command}`], {
+  const { file, args } = shell(agentCommand(id, Boolean(prompt)));
+  const term = pty.spawn(file, args, {
     name: 'xterm-256color', cols: cols || 80, rows: rows || 24, cwd: task?.worktree ?? project,
     env: {
       // Apps opened from Finder have no locale, which garbles the agents' box drawing.
-      LANG: 'en_US.UTF-8', ...process.env, COLORTERM: 'truecolor', DECK_TASK: prompt, DECK_URL: roomServer.url, DECK_TOKEN: room.tokenFor(id),
-      DECK_CLAUDE_MCP: JSON.stringify({ mcpServers: { deck: { type: 'http', url: roomServer.url, headers: { Authorization: 'Bearer ${DECK_TOKEN}' } } } })
+      LANG: 'en_US.UTF-8', ...process.env, COLORTERM: 'truecolor', DECK_TASK: promptText(prompt), DECK_URL: roomServer.url, DECK_TOKEN: room.tokenFor(id),
+      DECK_CLAUDE_MCP: files.mcp
     }
   });
   ptys.set(id, term);
@@ -174,7 +172,7 @@ const safely = fn => (_, ...args) => {
 };
 ipcMain.handle('plan:request', safely((agent, feature) => {
   if (run) throw new Error('End the current run before planning another.');
-  if (!Object.hasOwn(AGENTS, agent)) throw new Error('Choose a lead.');
+  if (!Object.hasOwn(NAMES, agent)) throw new Error('Choose a lead.');
   lead = { agent, status: runs.git(project, 'status', '--porcelain') };
   return { prompt: runs.planPrompt(String(feature).slice(0, 2000), agent) };
 }));
@@ -225,9 +223,9 @@ ipcMain.handle('run:test', async (_, text) => {
   if (!review) return { error: 'Combine the tasks first.' };
   if (tests) return { error: 'Tests are already running.' };
   if (!command || command.length > 500) return { error: 'Enter a test command under 500 characters.' };
-  // A command you have not approved before is shown to you by macOS, not only by the window.
+  // A command you have not approved before is shown to you by the system, not only by the window.
   if (command !== savedCommand()) {
-    const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Run', 'Cancel'], defaultId: 1, cancelId: 1, message: 'Run this test command on your Mac?', detail: command });
+    const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Run', 'Cancel'], defaultId: 1, cancelId: 1, message: 'Run this test command on your computer?', detail: command });
     if (response !== 0 || !review) return { cancelled: true };
     fs.writeFileSync(files.test, command);
   }
@@ -266,6 +264,20 @@ ipcMain.handle('room:post', (_, text, re) => {
   } catch (e) { return e.message; }
 });
 
+// Explanations run apart from your sessions, in an empty folder.
+ipcMain.handle('explain:ask', async (_, asked) => {
+  let request;
+  try { request = checkRequest(asked); } catch (e) { return { error: e.message }; }
+  explaining?.stop();
+  const empty = fs.mkdtempSync(path.join(app.getPath('temp'), 'deck-explain-'));
+  const mine = explaining = explain(request, empty);
+  const result = await mine.done;
+  if (explaining === mine) explaining = null;
+  fs.rm(empty, { recursive: true, force: true }, () => {});
+  return result;
+});
+ipcMain.handle('explain:stop', () => { explaining?.stop(); });
+
 ipcMain.on('agent:write', (_, id, data) => ptys.get(id)?.write(String(data)));
 ipcMain.on('agent:resize', (_, id, cols, rows) => {
   if (cols > 0 && rows > 0) try { ptys.get(id)?.resize(cols, rows); } catch {}
@@ -277,15 +289,20 @@ ipcMain.handle('agent:stopAll', () => {
   return ids;
 });
 
+const isMac = process.platform === 'darwin';
+// Windows and Linux draw their window buttons over Deck's title bar, so they follow its theme.
+const BUTTONS = { dark: { color: '#0d0d0d', symbolColor: '#a3a3a3', height: 38 }, light: { color: '#e9e8e6', symbolColor: '#5c5957', height: 38 } };
+ipcMain.on('window:theme', (_, name) => { if (!isMac && Object.hasOwn(BUTTONS, name)) win?.setTitleBarOverlay(BUTTONS[name]); });
+
 // No Reload or developer tools: reloading the window would blank every terminal.
 const MENU = [
-  { role: 'appMenu' }, { role: 'editMenu' },
+  ...(isMac ? [{ role: 'appMenu' }] : [{ role: 'fileMenu' }]), { role: 'editMenu' },
   { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
   { role: 'windowMenu' }
 ];
 
 // Two copies would write the same room file.
-if (!app.requestSingleInstanceLock()) { console.log('Deck is already open. Quit it with Cmd+Q, then start it again.'); app.exit(); }
+if (!app.requestSingleInstanceLock()) { console.log('Deck is already open. Quit it, then start it again.'); app.exit(); }
 app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
 
 app.whenReady().then(() => {
@@ -294,7 +311,7 @@ app.whenReady().then(() => {
   app.dock?.setIcon(path.join(__dirname, '..', 'assets', 'Deck.png'));
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 560,
-    backgroundColor: '#0d0d0d', titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 },
+    backgroundColor: '#0d0d0d', ...(isMac ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } } : { titleBarStyle: 'hidden', titleBarOverlay: BUTTONS.dark, icon: path.join(__dirname, '..', 'assets', 'Deck.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true }
   });
   let closing = false;
@@ -308,5 +325,5 @@ app.whenReady().then(() => {
   win.loadFile(path.join(__dirname, 'index.html'));
 });
 
-app.on('before-quit', () => { tests?.stop(); stopAll(); });
+app.on('before-quit', () => { tests?.stop(); explaining?.stop(); stopAll(); });
 app.on('window-all-closed', () => app.quit());

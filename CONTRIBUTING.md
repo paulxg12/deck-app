@@ -4,7 +4,7 @@ Thanks for helping. Deck is early, so small, focused changes and clear bug repor
 
 ## You need
 
-- macOS (see [Linux](#linux) if you are porting)
+- macOS, or see [Linux](#linux) to help with the others
 - Node 22 or newer, with npm
 - Git
 - To use the app, at least one of `claude`, `codex` or `agy`, installed and signed in. The tests do
@@ -75,23 +75,20 @@ Code is under the [MIT licence](LICENSE). The name and logo are not: see [NOTICE
 
 ## Linux
 
-**Deck has only been built for macOS. Nobody has confirmed that it installs, starts or passes its
-tests on Linux.** Start by trying it, and open one issue for each thing that fails.
+**Deck has only been run on macOS. The code for Linux and Windows is written, but nobody has confirmed
+that it installs, starts or passes its tests there.** Start by trying it, and open one issue for each
+thing that fails.
 
-Known macOS-specific places:
+Where the systems differ:
 
-| Where | What is macOS-specific |
+| Where | What differs |
 | --- | --- |
-| `package.json`, `postinstall` | Only fixes permissions on the `darwin-*` `spawn-helper` |
+| `src/platform.js` | Starting programs: your login shell on macOS and Linux (`/bin/bash` if `SHELL` is unset on Linux), PowerShell on Windows |
 | `node-pty` dependency | Ships prebuilt binaries for macOS and Windows only, so Linux has to compile it. Expect to need Python 3, `make` and a C++ compiler |
-| `src/main.js`, `src/run.js` | Fall back to `/bin/zsh` when `SHELL` is unset. Agents and tests run with `-l -i -c` |
-| `src/main.js`, window options | `titleBarStyle: 'hiddenInset'` and `trafficLightPosition` |
-| `src/app.css`, `#title` | 78px of left padding to clear the macOS window buttons |
-| `src/main.js`, menu | Uses the `appMenu` role, designed around the macOS menu bar |
-| `src/main.js`, icon | `app.dock` sets the Dock icon. It is skipped where there is no Dock |
-| `src/renderer.js`, `src/index.html` | Shortcuts check `metaKey` and are labelled `⌘`. On Linux that is the Super key |
-| `src/main.js`, messages | Mention your "Mac" and `Cmd+Q` |
-| Packaging | `assets/Deck.icns` is a macOS icon. If your checkout has a `dist` script and a `build` block in `package.json`, both target macOS only. There is no Linux target |
+| `src/main.js` | Window buttons, menu and icon |
+| `src/app.css`, `.notmac` | Room for the window buttons on the right |
+| `src/renderer.js` | Shortcuts use `⌘` on macOS and `Ctrl+Shift` elsewhere. `Ctrl+Shift+C` and `V` copy and paste in terminals |
+| `package.json`, `build` | A DMG, a Windows installer, an AppImage and a `.deb`. Build each on its own system |
 
 If `node-pty` fails to load, include the full `npm install` output in your issue. Recent npm versions
 warn about its install script; if yours blocks it, run `npm install-scripts approve node-pty` and

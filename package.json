@@ -9,8 +9,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true",
-    "dist": "electron-builder --mac dmg --arm64 --publish never"
+    "postinstall": "node scripts/postinstall.js",
+    "dist": "electron-builder --publish never"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",
@@ -21,7 +21,7 @@
     "electron": "45.8.2",
     "electron-builder": "^26.18.0"
   },
-  "author": "paulxg12",
+  "author": "Prince Raymond Paul",
   "build": {
     "appId": "io.github.paulxg12.deck",
     "files": [
@@ -38,7 +38,40 @@
       "icon": "assets/Deck.icns",
       "category": "public.app-category.developer-tools",
       "identity": "-",
+      "artifactName": "Deck-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "npmRebuild": false,
+    "win": {
+      "icon": "assets/Deck.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Deck-Setup.${ext}"
+    },
+    "linux": {
+      "icon": "assets/Deck.png",
+      "category": "Development",
+      "maintainer": "Prince Raymond Paul <paulxg12@users.noreply.github.com>",
+      "target": [
+        "AppImage",
+        "deb"
+      ],
       "artifactName": "Deck.${ext}"
     }
-  }
+  },
+  "homepage": "https://github.com/paulxg12/deck-app"
 }

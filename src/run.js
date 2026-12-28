@@ -1,7 +1,8 @@
 // A run: the approved tasks, each on its own branch in its own folder. Nothing here touches your branch.
-const { execFileSync, spawn } = require('child_process');
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { run } = require('./platform');
 
 const AGENT_IDS = ['claude', 'codex', 'antigravity'];
 const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).toString().trim();
@@ -96,23 +97,13 @@ function merge(root, review) {
 
 // Runs your test command in the combined copy. stop() ends everything it started.
 function runTests(cwd, command, timeout = 600000) {
-  let output = '', stopped = '';
-  const child = spawn(process.env.SHELL || '/bin/zsh', ['-l', '-i', '-c', command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
-  const keep = data => { output = (output + data).slice(-20000); };
-  child.stdout.on('data', keep);
-  child.stderr.on('data', keep);
-  const kill = () => { try { process.kill(-child.pid, 'SIGKILL'); } catch {} };
-  const stop = (why = 'Stopped by you.') => { stopped = why; kill(); };
-  const timer = setTimeout(() => stop('Stopped after 10 minutes.'), timeout);
-  const done = new Promise(resolve => {
-    child.on('exit', kill);
-    child.on('error', e => { clearTimeout(timer); resolve({ ok: false, output: e.message }); });
-    child.on('close', code => {
-      clearTimeout(timer);
-      resolve({ ok: code === 0 && !stopped, output: [output.trim(), stopped || `Exit code ${code}`].filter(Boolean).join('\n') });
-    });
-  });
-  return { stop, done };
+  const { stop, done } = run(command, { cwd, timeout, late: 'Stopped after 10 minutes.' });
+  return {
+    stop, done: done.then(({ code, output, stopped }) => ({
+      ok: code === 0 && !stopped,
+      output: [output.trim(), stopped || (code === null ? '' : `Exit code ${code}`)].filter(Boolean).join('\n')
+    }))
+  };
 }
 
 // Antigravity names a plugin's server plugin_server. Its config only says "deck", so it guesses wrong.

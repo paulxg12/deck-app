@@ -22,7 +22,7 @@
   <path d="m19.1 4.9-1.4 1.4" /></symbol><symbol id="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8" />
   <path d="m21 21-4.3-4.3" /></symbol><symbol id="square-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
   <path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" /></symbol><symbol id="corner-down-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 10 4 15 9 20" />
-  <path d="M20 4v7a4 4 0 0 1-4 4H4" /></symbol><symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
+  <path d="M20 4v7a4 4 0 0 1-4 4H4" /></symbol><symbol id="lightbulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" /><path d="M9 18h6" /><path d="M10 22h4" /></symbol><symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" />
   <path d="m6 6 12 12" /></symbol><symbol id="rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
   <path d="M3 3v5h5" /></symbol><symbol id="message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></symbol><symbol id="users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
   <circle cx="9" cy="7" r="4" />
@@ -53,6 +53,7 @@
   <header id="title">
     <button class="ib" id="toggleSide" type="button" aria-label="Sidebar" title="Sidebar" aria-pressed="true"><svg><use href="#panel-left"/></svg></button>
     <div id="tabs" role="navigation" aria-label="Open"></div>
+    <button class="ib" id="toggleExplain" type="button" aria-label="Explain code" title="Explain code"><svg><use href="#lightbulb"/></svg></button>
     <button class="ib" id="toggleSplit" type="button" aria-label="Agents side by side" title="Agents side by side" aria-pressed="false" hidden><svg><use href="#columns-3"/></svg></button>
     <button class="ib" id="toggleRoom" type="button" aria-label="Shared room" title="Shared room" aria-pressed="false" hidden><svg><use href="#panel-right"/></svg></button>
   </header>
@@ -128,6 +129,25 @@
       <input id="entry" maxlength="1000" aria-label="Add a note to the shared room" placeholder="Add a note, then press Enter">
     </form>
   </aside>
+  <aside id="explain" hidden aria-label="Explain code">
+    <div class="rh"><h2>Explain code</h2><span class="gap"></span><button class="ib" id="closeExplain" type="button" aria-label="Close" title="Close"><svg><use href="#x"/></svg></button></div>
+    <div class="ex">
+      <form id="explainForm">
+        <textarea id="code" rows="7" maxlength="12000" spellcheck="false" wrap="off" aria-label="Code to explain" placeholder="Select code in a terminal or a diff, or paste it here"></textarea>
+        <div class="seg" role="radiogroup" aria-label="How deep to go">
+          <label><input type="radio" name="depth" value="new"><span>I&rsquo;m new</span></label>
+          <label><input type="radio" name="depth" value="working" checked><span>I code</span></label>
+          <label><input type="radio" name="depth" value="deep"><span>Go deep</span></label>
+        </div>
+        <div class="exrow"><select id="explainer" aria-label="Who explains it"></select><button class="btn pri" id="explainGo">Explain</button></div>
+      </form>
+      <p id="explainState" class="low" role="status"></p>
+      <div id="answers"></div>
+      <form id="followUp" hidden><input id="question" maxlength="500" aria-label="Ask about this code" placeholder="Ask about this code, then press Enter"></form>
+    </div>
+    <p class="low exfoot">Sends only this code to the agent you pick. It counts towards your plan. Answers can be wrong.</p>
+  </aside>
+  <button class="btn pri" id="explainPop" type="button" hidden><svg><use href="#lightbulb"/></svg>Explain</button>
 </div>
 <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>

@@ -9,7 +9,9 @@ Goal: one request to three agents, and one tested change that only you can merge
 4. **Combine, test, merge.** Built. Finished work merges into a run branch, you read the diff, run your
    test command and press Merge. A conflict or failing test leaves your branch unchanged. Still to see:
    a run with real agents.
-5. **Ship.** `npm run dist` builds the DMG. Still to do: a public download. It will be unsigned at first, so macOS asks you to approve it.
+5. **Ship.** `npm run dist` builds a DMG, and is set up for Windows and Linux installers. Still to do: run
+   Deck on Windows and Linux, and offer a public download. It will be unsigned at first, so your system
+   asks you to approve it.
 
 ## Rules that stay
 
@@ -18,5 +20,4 @@ permission prompts. Tests for the room and Git handling use stand-ins, so they c
 
 ## Not in version one
 
-Built-in editor, automatic cross-agent review, resume after crash, other agents, Windows, Linux,
-auto-update.
+Built-in editor, automatic cross-agent review, resume after crash, other agents, auto-update.

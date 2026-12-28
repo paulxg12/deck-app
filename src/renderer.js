@@ -1,5 +1,8 @@
 const AGENTS = { claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' };
 const NAMES = { ...AGENTS, user: 'You' };
+// macOS shortcuts use ⌘. Elsewhere Ctrl alone belongs to the terminal.
+const MAC = deck.platform === 'darwin';
+const MOD = MAC ? '⌘' : 'Ctrl+Shift+';
 const $ = id => document.getElementById(id);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const icon = (name, cls = '') => `<svg class="${cls}" aria-hidden="true"><use href="#${name}"/></svg>`;
@@ -19,6 +22,7 @@ let run = null;
 let view = 'home';
 let split = false;
 let roomOpen = false;
+let explainOpen = false; // shares its place with the room
 let planning = null; // lead id while waiting for a plan
 let plan = null; // the proposal on screen
 let entries = [];
@@ -41,9 +45,17 @@ function makePane(id, name) {
   const restart = el('button', { type: 'button', className: 'ib' });
   const section = el('section', { className: 'pane', ariaLabel: name }, el('div', { className: 'ph' }, svg(`a-${id}`), el('h2', { textContent: name }), task, state, done, restart), box);
   $('panes').append(section);
-  const term = new Terminal({ fontSize: 12, fontFamily: '"Geist Mono", Menlo, monospace', theme: TERM_THEMES[theme()] });
+  const term = new Terminal({ fontSize: 12, fontFamily: '"Geist Mono", Menlo, monospace', theme: TERM_THEMES[theme()], macOptionClickForcesSelection: true });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
+  // Ctrl+C belongs to the agent, so copy and paste use Shift as other terminals do.
+  if (!MAC) term.attachCustomKeyEventHandler(e => {
+    if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey || !['KeyC', 'KeyV'].includes(e.code)) return true;
+    e.preventDefault();
+    if (e.code === 'KeyC') navigator.clipboard.writeText(term.getSelection());
+    else navigator.clipboard.readText().then(text => term.paste(text));
+    return false;
+  });
   term.onData(data => deck.write(id, data));
   term.onResize(({ cols, rows }) => deck.resize(id, cols, rows));
   confirmClick(restart, 'Restart and lose this session?', () => running.has(id), () => start(id, true));
@@ -74,7 +86,7 @@ function confirmClick(button, question, needed, action) {
 function taskOf(id) { return run?.tasks.find(t => t.agent === id); }
 
 function tab(id, label, mark, needsYou) {
-  const key = id in AGENTS ? ` (⌘${Object.keys(AGENTS).indexOf(id) + 1})` : '';
+  const key = id in AGENTS ? ` (${MOD}${Object.keys(AGENTS).indexOf(id) + 1})` : '';
   const b = el('button', { type: 'button', className: 'tab', ariaCurrent: String(split ? id in AGENTS : view === id), title: label + key }, svg(mark), label);
   b.dataset.k = `tab-${id}`;
   if (needsYou) b.append(el('i', { className: 'dot' }), el('span', { className: 'sr', textContent: 'needs you' }));
@@ -132,6 +144,8 @@ function draw() {
   $('toggleSplit').ariaPressed = String(split);
   $('toggleRoom').ariaPressed = String(roomOpen);
   $('room').hidden = !project || !roomOpen;
+  $('explain').hidden = !explainOpen;
+  $('toggleExplain').ariaPressed = String(explainOpen);
   $('showAgents').disabled = $('newFeature').disabled = !project;
   $('showAgents').ariaPressed = String(Boolean(project) && !home && !reviewing);
   $('pick').hidden = $('opts').hidden = !project;
@@ -353,7 +367,7 @@ $('approve').onclick = async () => {
   run = result.run;
   split = run.tasks.length > 1;
   clearReview();
-  roomOpen = window.innerWidth > 1500 || (!split && window.innerWidth > 1100);
+  roomOpen = !explainOpen && (window.innerWidth > 1500 || (!split && window.innerWidth > 1100));
   view = run.tasks[0].agent;
   say('');
   draw();
@@ -462,6 +476,97 @@ deck.onStale(() => {
   drawReview('A task changed after combining. Combine again.');
 });
 
+// --- Explain ---
+
+let explained = null; // { code, text }: what a follow-up question is about
+let asking = false;
+
+// Code selected in a terminal, the diff or the test output.
+function selected() {
+  const term = Object.values(panes).find(p => p.section.offsetParent && p.term.hasSelection());
+  if (term) return term.term.getSelection();
+  const s = window.getSelection();
+  return !s.isCollapsed && $('review').contains(s.anchorNode) ? s.toString() : '';
+}
+// Lines copied from a terminal are padded with spaces, and lines added in a diff start with +.
+function tidy(text) {
+  const clean = text.replace(/[^\S\n]+$/gm, '').replace(/^\n+|\n+$/g, '');
+  return /^(\+.*(\n|$))+$/.test(clean) ? clean.replace(/^\+/gm, '') : clean;
+}
+
+function showExplain(code) {
+  explainOpen = true;
+  roomOpen = false;
+  $('explainPop').hidden = true;
+  if (code) $('code').value = code;
+  draw();
+}
+function explainSelection() {
+  const code = tidy(selected());
+  showExplain(code);
+  if (code) askExplain(); else $('code').focus();
+}
+
+// Builds the answer from plain text: paragraphs, "- " points and `code`.
+function drawAnswer(text, question) {
+  const words = line => line.split(/`([^`]+)`/).map((part, i) => i % 2 ? el('code', { textContent: part }) : part);
+  const box = el('div', { className: 'answer' }, ...(question ? [el('h3', { textContent: question })] : []));
+  for (const line of text.replace(/\*\*/g, '').split('\n').map(l => l.trim()).filter(Boolean)) {
+    if (/^[-*•] /.test(line)) {
+      if (box.lastChild?.tagName !== 'UL') box.append(el('ul'));
+      box.lastChild.append(el('li', {}, ...words(line.slice(2))));
+    } else box.append(el('p', { className: line.startsWith('Watch out:') ? 'watch' : '' }, ...words(line)));
+  }
+  return box;
+}
+
+function drawExplain(status = '', bad = false) {
+  $('explainState').textContent = status;
+  $('explainState').classList.toggle('bad', bad);
+  $('explainGo').textContent = asking ? 'Stop' : 'Explain';
+  $('question').disabled = asking;
+  $('followUp').hidden = !explained;
+}
+
+async function askExplain(question = '') {
+  if (asking) return;
+  const agent = $('explainer').value, depth = document.querySelector('[name=depth]:checked').value;
+  const code = question ? explained.code : $('code').value;
+  asking = true;
+  if (!question) { explained = null; $('answers').replaceChildren(); }
+  drawExplain(`${AGENTS[agent]} is reading ${question ? 'your question' : 'it'}…`);
+  const { text, error } = await deck.explain({ code, depth, agent, question, previous: explained?.text });
+  asking = false;
+  if (text) {
+    explained = { code, text };
+    $('answers').append(drawAnswer(text, question));
+    if (question) $('question').value = '';
+  }
+  drawExplain(error ?? (text ? '' : 'Stopped.'), Boolean(error));
+  if (question) $('question').focus();
+}
+$('explainForm').onsubmit = e => { e.preventDefault(); if (asking) deck.stopExplain(); else askExplain(); };
+$('followUp').onsubmit = e => { e.preventDefault(); const q = $('question').value.trim(); if (q) askExplain(q); };
+$('closeExplain').onclick = () => { explainOpen = false; draw(); $('toggleExplain').focus(); };
+$('toggleExplain').onclick = () => { if (explainOpen) { explainOpen = false; draw(); } else { showExplain(tidy(selected())); $('code').focus(); } };
+for (const input of document.querySelectorAll('[name=depth]')) {
+  input.checked = input.value === (localStorage.getItem('depth') ?? 'working');
+  input.onchange = () => localStorage.setItem('depth', input.value);
+}
+
+// Offers to explain a selection, next to where the mouse let go.
+document.addEventListener('mouseup', e => setTimeout(() => {
+  const pop = $('explainPop');
+  if (pop.contains(e.target)) return;
+  pop.hidden = $('explain').contains(e.target) || tidy(selected()).length < 8;
+  pop.style.left = `${Math.min(e.clientX + 8, window.innerWidth - 110)}px`;
+  pop.style.top = `${Math.min(e.clientY + 10, window.innerHeight - 40)}px`;
+}));
+// Pressing it must not clear the selection first.
+$('explainPop').onmousedown = e => e.preventDefault();
+$('explainPop').onclick = explainSelection;
+document.addEventListener('keydown', () => { $('explainPop').hidden = true; });
+
 // --- Room, run and chrome ---
 
 let replyTo = null;
@@ -510,7 +615,7 @@ confirmClick($('endRun'), 'Stop task agents and end run?', () => true, async () 
 });
 $('toggleSide').onclick = () => { $('toggleSide').ariaPressed = String(!$('app').classList.toggle('noside')); };
 $('toggleSplit').onclick = () => { split = !split; if (split) { if (!(view in AGENTS)) view = 'claude'; if (window.innerWidth < 1500) roomOpen = false; } draw(); };
-$('toggleRoom').onclick = () => { roomOpen = !roomOpen; draw(); };
+$('toggleRoom').onclick = () => { roomOpen = !roomOpen; if (roomOpen) explainOpen = false; draw(); };
 $('showAgents').onclick = () => open(view in AGENTS ? view : $('lead').value);
 $('newFeature').onclick = () => { split = false; open('home'); };
 $('find').oninput = drawTasks;
@@ -519,16 +624,19 @@ $('lead').onchange = $('to').onchange = draw;
 function setTheme(name) {
   document.documentElement.dataset.theme = name;
   localStorage.setItem('theme', name);
+  deck.theme(name);
   for (const p of Object.values(panes)) p.term.options.theme = TERM_THEMES[name];
 }
 $('theme').onclick = () => setTheme(theme() === 'dark' ? 'light' : 'dark');
 
 document.addEventListener('keydown', e => {
-  if (!e.metaKey || e.altKey || e.ctrlKey || !project) return;
-  const id = Object.keys(AGENTS)[Number(e.key) - 1];
+  if (e.altKey || (MAC ? !e.metaKey || e.ctrlKey : !e.ctrlKey || !e.shiftKey)) return;
+  if (e.code === 'KeyE') { e.preventDefault(); return explainSelection(); }
+  if (!project) return;
+  const id = Object.keys(AGENTS)[Number(e.code.replace('Digit', '')) - 1];
   if (id) { split = false; open(id); }
-  else if (e.key === 'l') $('message').focus();
-  else if (e.key === 'n') { split = false; open('home'); }
+  else if (e.code === 'KeyL') $('message').focus();
+  else if (e.code === 'KeyN') { split = false; open('home'); }
   else return;
   e.preventDefault();
 });
@@ -538,7 +646,11 @@ for (const [id, name] of Object.entries(AGENTS)) {
   makePane(id, name);
   $('lead').add(new Option(name, id));
   $('to').add(new Option(name, id));
+  $('explainer').add(new Option(name, id));
 }
+document.documentElement.classList.toggle('notmac', !MAC);
+$('keys').textContent = `${MOD}L types here`;
+$('toggleExplain').title = `Explain code (${MOD}E)`;
 setTheme(localStorage.getItem('theme') === 'light' ? 'light' : 'dark');
 drawRoom();
 draw();

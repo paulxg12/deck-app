@@ -18,6 +18,7 @@ button:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:1.5px solid var(--mid);outline-offset:1px}
 h1,h2{font-size:inherit;font-weight:500}ul{list-style:none}
 [hidden]{display:none!important}
+::selection{background:#2348e58c;color:#fff}
 svg{width:15px;height:15px;flex:none;display:block}
 .sprite{position:absolute;width:0;height:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -122,7 +123,7 @@ textarea::placeholder,input::placeholder{color:var(--low);opacity:1}
 .send{width:28px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--bone);background:var(--brand)}
 .send:hover:enabled{filter:brightness(1.12)}
 
-#room{grid-column:4;width:286px;min-height:0;display:flex;flex-direction:column;background:var(--pane);border-left:1px solid var(--line);overflow-wrap:anywhere}
+#room,#explain{grid-column:4;width:286px;min-height:0;display:flex;flex-direction:column;background:var(--pane);border-left:1px solid var(--line);overflow-wrap:anywhere}
 .rh{height:38px;flex:none;display:flex;align-items:center;padding:0 16px}
 #entries{flex:1;overflow:auto;padding:0 16px 12px}
 #entries h3{color:var(--low);font-size:12px;font-weight:500;margin:14px 0 6px}
@@ -133,5 +134,26 @@ textarea::placeholder,input::placeholder{color:var(--low);opacity:1}
 #entry{width:100%;background:var(--comp);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
 #replying{padding:0 2px 6px;color:var(--mid)}#replying button{text-decoration:underline}
 
+#explain{width:360px}#explain .rh{gap:8px;padding-right:8px}.gap{flex:1}
+.ex{flex:1;overflow:auto;padding:0 16px 16px}
+#code{display:block;width:100%;resize:vertical;min-height:84px;background:var(--comp);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:12px/1.55 "Geist Mono",Menlo,Consolas,monospace}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0;border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.seg label{position:relative;text-align:center;cursor:pointer}.seg label+label{border-left:1px solid var(--line2)}
+.seg input{position:absolute;inset:0;opacity:0;cursor:pointer}.seg span{display:block;line-height:26px;color:var(--mid)}
+.seg :checked+span{background:var(--sel);color:var(--ink);font-weight:500}.seg :focus-visible+span{box-shadow:inset 0 0 0 1.5px var(--mid)}
+.exrow{display:flex;gap:8px}.exrow select{flex:1;min-width:0;height:28px;border:1px solid var(--line2);border-radius:6px;background:var(--comp);padding:0 8px}
+#explainState{margin-top:12px}#explainState:empty{display:none}#explainState.bad{color:var(--del)}
+.answer{margin-top:14px;line-height:1.6;user-select:text}.answer+.answer{border-top:1px solid var(--line);padding-top:14px}
+.answer h3{font-size:13px;font-weight:600;margin-bottom:6px}.answer p+p,.answer p+ul,.answer ul+p{margin-top:9px}
+.answer>p:first-child{font-weight:500}.answer li{padding:3px 0 3px 12px;border-left:2px solid var(--line2)}.answer li+li{margin-top:5px}
+.answer code{font:12px "Geist Mono",Menlo,Consolas,monospace;background:var(--raise);border-radius:4px;padding:1px 4px}
+.answer .watch{border-left:2px solid var(--amber);padding-left:12px}
+#followUp input{width:100%;margin-top:14px;background:var(--comp);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+.exfoot{padding:8px 16px 12px;font-size:12px;border-top:1px solid var(--line)}
+#explainPop{position:fixed;z-index:5;box-shadow:0 4px 14px #0006}
+/* Windows and Linux draw their buttons on the right. */
+.notmac #title{padding-left:8px;padding-right:146px}.notmac #tabs{margin-left:242px}.notmac .noside #tabs{margin-left:8px}
+
 /* Narrow windows give up side width rather than let the room cover the composer. */
 @media(max-width:1100px){#app{grid-template-columns:40px 180px minmax(0,1fr) auto}#app.noside{grid-template-columns:40px 0 minmax(0,1fr) auto}#room{width:220px}#tabs{margin-left:114px}}
+@media(max-width:1100px){#explain{width:300px}.notmac #tabs{margin-left:184px}}
