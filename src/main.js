@@ -151,7 +151,8 @@ ipcMain.handle('agent:start', (_, id, cols, rows, withTask) => {
   const term = pty.spawn(process.env.SHELL || '/bin/zsh', ['-l', '-i', '-c', `exec ${command}`], {
     name: 'xterm-256color', cols: cols || 80, rows: rows || 24, cwd: task?.worktree ?? project,
     env: {
-      ...process.env, COLORTERM: 'truecolor', DECK_TASK: prompt, DECK_URL: roomServer.url, DECK_TOKEN: room.tokenFor(id),
+      // Apps opened from Finder have no locale, which garbles the agents' box drawing.
+      LANG: 'en_US.UTF-8', ...process.env, COLORTERM: 'truecolor', DECK_TASK: prompt, DECK_URL: roomServer.url, DECK_TOKEN: room.tokenFor(id),
       DECK_CLAUDE_MCP: JSON.stringify({ mcpServers: { deck: { type: 'http', url: roomServer.url, headers: { Authorization: 'Bearer ${DECK_TOKEN}' } } } })
     }
   });

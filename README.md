@@ -20,7 +20,8 @@ Early. Expect rough edges.
 
 - Works: the three terminals, the shared room, planning, parallel tasks, and combine, test and merge.
   Merging is tested with stand-in agents.
-- Not built yet: a downloadable app.
+- There is no download yet. Build your own DMG with `npm run dist` (Apple silicon). It is not
+  notarized, so on another Mac you have to allow it in System Settings, Privacy & Security.
 - Not proven yet: a full run finishing with all three real agents, or that three agents beat one.
 
 ## Run it
