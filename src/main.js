@@ -176,7 +176,7 @@ ipcMain.handle('plan:request', safely((agent, feature) => {
   if (run) throw new Error('End the current run before planning another.');
   if (!Object.hasOwn(AGENTS, agent)) throw new Error('Choose a lead.');
   lead = { agent, status: runs.git(project, 'status', '--porcelain') };
-  return { prompt: runs.planPrompt(String(feature).slice(0, 2000)) };
+  return { prompt: runs.planPrompt(String(feature).slice(0, 2000), agent) };
 }));
 ipcMain.handle('plan:approve', safely(tasks => {
   if (!lead) throw new Error('There is no plan waiting.');

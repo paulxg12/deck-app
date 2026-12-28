@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { git, checkPlan, overlaps, startRun, commitTask, combine, merge, runTests } = require('../src/run');
+const { git, checkPlan, overlaps, startRun, commitTask, combine, merge, runTests, taskPrompt, planPrompt } = require('../src/run');
 
 const task = (agent, title = 'T') => ({ agent, title, details: 'do it', files: ['a.txt'] });
 
@@ -112,4 +112,13 @@ test('an unfinished task cannot be combined', t => {
   const { root, trees, run } = finished(t, ['one.txt']);
   run.tasks[0].status = 'working';
   assert.throws(() => combine(root, trees, run), /Not done yet/);
+});
+
+test('only Antigravity is told its own name for the room server', () => {
+  const task = agent => ({ agent, title: 'T', details: 'D', branch: 'b' });
+  for (const agent of ['claude', 'codex', 'antigravity']) {
+    const told = agent === 'antigravity';
+    assert.equal(taskPrompt({ tasks: [] }, task(agent)).includes('deck_deck'), told);
+    assert.equal(planPrompt('F', agent).includes('deck_deck'), told);
+  }
 });

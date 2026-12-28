@@ -115,6 +115,9 @@ function runTests(cwd, command, timeout = 600000) {
   return { stop, done };
 }
 
+// Antigravity names a plugin's server plugin_server. Its config only says "deck", so it guesses wrong.
+const roomNote = agent => agent === 'antigravity' ? ' These Deck tools are on the MCP server named deck_deck.' : '';
+
 function taskPrompt(run, task) {
   const others = run.tasks.filter(t => t !== task).map(t => `${t.agent}: ${t.title}`).join('; ');
   return `Deck task: ${task.title}
@@ -122,12 +125,12 @@ function taskPrompt(run, task) {
 ${task.details}
 
 You are in your own copy of the project, on branch ${task.branch}. Edit files only here.${others ? ` Others are working on: ${others}.` : ''}
-Call read_room first. Post choices others depend on with post_decision. When finished, call update_task with status "done" and a short summary; Deck then commits your work to this branch. If you cannot continue, use status "blocked". Do not merge or push.`;
+Call read_room first. Post choices others depend on with post_decision. When finished, call update_task with status "done" and a short summary; Deck then commits your work to this branch. If you cannot continue, use status "blocked". Do not merge or push.${roomNote(task.agent)}`;
 }
 
-const planPrompt = feature => `Plan this with Deck, without editing any files.
+const planPrompt = (feature, agent) => `Plan this with Deck, without editing any files.
 Feature: ${feature}
 
-Read the project, then call propose_plan with one to three independent tasks that can run at the same time without editing the same files, each for a different agent (claude, codex, antigravity). Use one task if the work does not split cleanly.`;
+Read the project, then call propose_plan with one to three independent tasks that can run at the same time without editing the same files, each for a different agent (claude, codex, antigravity). Use one task if the work does not split cleanly.${roomNote(agent)}`;
 
 module.exports = { git, checkPlan, overlaps, startRun, commitTask, combine, merge, removeCombined, runTests, taskPrompt, planPrompt };
