@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Source of background.png and background@2x.png, the Mac installer window. Screenshot it at 640 x 440, 1x and 2x.
+     The app sits at 150,236 and Applications at 490,236 (see build.dmg in package.json). Finder hides the bottom 32px. -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Geist;src:url(../src/fonts/geist.woff2);font-weight:100 900}
+body{margin:0;width:640px;height:440px;overflow:hidden;background:#ece8da}
+svg{display:block}
+text{font:800 32px Geist;letter-spacing:-.045em;fill:#2348e5;text-anchor:middle}
+</style>
+<svg width="640" height="440" viewBox="0 0 640 440">
+  <text x="150" y="78">Drag me</text>
+  <text x="490" y="78">Drop me here</text>
+  <rect x="406" y="158" width="168" height="186" rx="30" fill="#f7f4ea" stroke="#2348e5" stroke-width="3" stroke-dasharray="11 9" stroke-linecap="round"/>
+  <g id="cards"></g>
+</svg>
+<script>
+// Cards leave the dinosaur's back, tumble over and land in the folder. The last one is the yellow one.
+const at=(t,a,b,c)=>(1-t)**2*a+2*(1-t)*t*b+t*t*c;
+const N=6;let s='';
+for(let i=0;i<N;i++){const t=i/(N-1),x=at(t,204,318,424),y=at(t,166,62,172),k=.62+.5*t,r=-38+t*178;
+ s+=`<rect x="-13" y="-18" width="26" height="36" rx="6" fill="${i===N-1?'#f4cf45':'#2348e5'}" transform="translate(${x} ${y}) rotate(${r}) scale(${k})"/>`}
+document.getElementById('cards').innerHTML=s;
+</script>

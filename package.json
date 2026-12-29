@@ -1,7 +1,7 @@
 {
   "name": "deck",
   "productName": "Deck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run Claude Code, Codex and Antigravity side by side on one project.",
   "license": "MIT",
   "private": true,
@@ -46,6 +46,23 @@
             "arm64",
             "x64"
           ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Deck",
+      "iconSize": 112,
+      "iconTextSize": 13,
+      "contents": [
+        {
+          "x": 150,
+          "y": 236
+        },
+        {
+          "x": 490,
+          "y": 236,
+          "type": "link",
+          "path": "/Applications"
         }
       ]
     },

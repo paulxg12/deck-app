@@ -22,13 +22,17 @@ Early. Expect rough edges.
 
 - Works: the three terminals, the shared room, planning, parallel tasks, and combine, test and merge.
   Merging is tested with stand-in agents.
-- Used on macOS only. The code for Windows and Linux is written, but nobody has run Deck there yet.
-- There is no download yet. `npm run dist` builds an installer for the system you run it on. Nothing is
-  signed or notarized, so macOS and Windows warn you before opening it. Build the Linux package on
-  Linux: one made on a Mac has no working terminal.
+- Used on macOS only. There are Windows and Linux downloads, but nobody has run Deck there yet.
+- Nothing is signed or notarized, so macOS and Windows warn you before opening it.
 - Not proven yet: a full run finishing with all three real agents, or that three agents beat one.
 
-## Run it
+## Download
+
+Get Deck for Mac, Windows or Linux from [the website](https://paulxg12.github.io/deck-app/#download) or
+[GitHub](https://github.com/paulxg12/deck-app/releases/latest). You also need Git and whichever of
+`claude`, `codex` and `agy` you use, signed in.
+
+## Run it from source
 
 You need Node 22 or newer, Git, and whichever of `claude`, `codex` and `agy` you use.
 
@@ -59,6 +63,9 @@ terminal. Three agents use your plan limits about three times as fast.
 ```bash
 npm test
 ```
+
+`npm run dist` builds an installer for the system you run it on. Build the Linux package on Linux: one
+made on a Mac has no working terminal.
 
 Plain HTML, CSS and JavaScript in Electron. No build step. See [ROADMAP.md](ROADMAP.md).
 
