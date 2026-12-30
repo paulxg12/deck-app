@@ -53,7 +53,7 @@ nav .logo{margin-right:auto;color:var(--blush);padding:0}nav .logo svg{width:122
 .hand svg{width:44%;height:auto;aspect-ratio:1;margin-bottom:auto}.hand b{font-size:clamp(17px,1.8vw,24px);line-height:1.2}.hand code{font:14px var(--mono);margin-top:4px}
 svg:has(>use[href="#a-claude"]){color:var(--claude);fill:var(--claude)}
 
-.story{grid-template-columns:minmax(0,1fr) minmax(0,360px)}.story img{width:100%;border-radius:22px}
+.story blockquote{max-width:1000px}
 blockquote p{font-size:clamp(22px,2.5vw,36px);line-height:1.32;text-wrap:pretty}
 blockquote footer{margin-top:32px}blockquote footer b{display:block;color:var(--blush)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,96px);margin-top:clamp(40px,5vw,64px)}
@@ -85,9 +85,9 @@ body>footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}body>footer p{flex:1
 
 @media(max-width:860px){
  .wrap{width:calc(100% - 40px)}nav .wrap{gap:20px;height:76px}nav .opt{display:none}
- .split,.story,.cols,.three,.get-list{grid-template-columns:minmax(0,1fr)}
+ .split,.cols,.three,.get-list{grid-template-columns:minmax(0,1fr)}
  .deal{width:62%}.suits{grid-template-columns:1fr 1fr}
- .story img{width:78%}.log li{grid-template-columns:minmax(0,1fr)}.three{gap:24px}
+ .log li{grid-template-columns:minmax(0,1fr)}.three{gap:24px}
  /* Phones see the part of the app that matters, not a shrunken window. */
  .shot img{aspect-ratio:1.05;object-fit:cover;object-position:100% 0}
  .hand li{width:29vw;padding:12px;aspect-ratio:.62;rotate:none!important}.hand li:nth-child(1){transform:rotate(-4deg)}.hand li:nth-child(3){transform:rotate(4deg)}.hand li+li{margin-left:-6px}.hand b{font-size:15px}.shot .plan{object-position:67% 100%}
