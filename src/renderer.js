@@ -32,8 +32,8 @@ let testing = false;
 let passed = null; // null until the tests have run
 
 const TERM_THEMES = {
-  dark: { background: '#161616', foreground: '#ededed', cursor: '#ededed' },
-  light: { background: '#ffffff', foreground: '#242220', cursor: '#242220', selectionBackground: '#d0cdca' }
+  dark: { background: '#08241c', foreground: '#fff1dc', cursor: '#f7b9d0', cursorAccent: '#08241c', selectionBackground: '#ff5a36', selectionForeground: '#08241c' },
+  light: { background: '#fff1dc', foreground: '#08241c', cursor: '#0b4a38', cursorAccent: '#fff1dc', selectionBackground: '#ff5a36', selectionForeground: '#08241c' }
 };
 const theme = () => document.documentElement.dataset.theme;
 
@@ -45,7 +45,7 @@ function makePane(id, name) {
   const restart = el('button', { type: 'button', className: 'ib' });
   const section = el('section', { className: 'pane', ariaLabel: name }, el('div', { className: 'ph' }, svg(`a-${id}`), el('h2', { textContent: name }), task, state, done, restart), box);
   $('panes').append(section);
-  const term = new Terminal({ fontSize: 12, fontFamily: '"Geist Mono", Menlo, monospace', theme: TERM_THEMES[theme()], macOptionClickForcesSelection: true });
+  const term = new Terminal({ fontSize: 12, fontFamily: '"JetBrains Mono", Menlo, monospace', theme: TERM_THEMES[theme()], minimumContrastRatio: 4.5, macOptionClickForcesSelection: true });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
   // Ctrl+C belongs to the agent, so copy and paste use Shift as other terminals do.
@@ -131,8 +131,8 @@ function draw() {
   $('review').hidden = !reviewing;
   $('dock').hidden = !project || reviewing;
   $('reviewRun').hidden = !run || run.tasks.some(t => t.status !== 'done') || reviewing;
-  $('tabs').replaceChildren(...(!project ? [] : reviewing ? [tab('review', 'Review', 'check')] : home
-    ? [tab('home', 'New feature', 'square-pen')]
+  $('tabs').replaceChildren(...(!project ? [] : reviewing ? [tab('review', 'Review', 's-merge')] : home
+    ? [tab('home', 'New feature', 's-plan')]
     : Object.entries(AGENTS).map(([id, name]) => tab(id, name, `a-${id}`, panes[id].asking))));
   for (const [id, p] of Object.entries(panes)) {
     p.section.classList.toggle('on', !home && !reviewing && view === id);
@@ -140,13 +140,16 @@ function draw() {
     p.task.textContent = t ? t.title : planning === id ? 'Planning' : '';
     p.done.hidden = !t || t.status === 'done';
   }
-  $('toggleSplit').hidden = $('toggleRoom').hidden = !project;
+  $('toggleSplit').hidden = !project;
   $('toggleSplit').ariaPressed = String(split);
   $('toggleRoom').ariaPressed = String(roomOpen);
   $('room').hidden = !project || !roomOpen;
   $('explain').hidden = !explainOpen;
   $('toggleExplain').ariaPressed = String(explainOpen);
-  $('showAgents').disabled = $('newFeature').disabled = !project;
+  $('showAgents').disabled = $('newFeature').disabled = $('toggleRoom').disabled = !project;
+  $('newFeature').ariaPressed = String(Boolean(project) && home);
+  $('showMerge').disabled = !run || run.tasks.some(t => t.status !== 'done');
+  $('showMerge').ariaPressed = String(reviewing);
   $('showAgents').ariaPressed = String(Boolean(project) && !home && !reviewing);
   $('pick').hidden = $('opts').hidden = !project;
   $('intro').hidden = $('openBig').hidden = Boolean(project);
@@ -157,9 +160,9 @@ function draw() {
   }
   $('pick').replaceChildren(...Object.entries(AGENTS).map(([id, name]) => {
     const p = panes[id];
-    const b = el('button', { type: 'button', className: running.has(id) ? '' : 'off', title: `Open ${name}` }, svg(`a-${id}`), name);
+    const b = el('button', { type: 'button', className: [!running.has(id) && 'off', $('lead').value === id && 'lead'].filter(Boolean).join(' '), title: `Open ${name}` }, svg(`a-${id}`), name);
     if (p.asking) b.append(el('i', { className: 'dot' }));
-    else if (!running.has(id)) b.append(el('small', { textContent: p.state.textContent }));
+    b.append(el('small', { textContent: p.asking ? 'needs you' : !running.has(id) ? p.state.textContent : $('lead').value === id ? 'leads' : 'ready' }));
     b.onclick = () => open(id);
     b.dataset.k = `pick-${id}`;
     return b;
@@ -195,7 +198,7 @@ function drawRoom() {
         b.onclick = () => setReply(e.id);
         body.append(b);
       }
-      return el('li', {}, svg(AGENTS[e.by] ? `a-${e.by}` : 'users'), body);
+      return el('li', {}, svg(AGENTS[e.by] ? `a-${e.by}` : 's-room'), body);
     }))];
   };
   const all = [...section('Decisions', ['decision']), ...section('Messages', ['question', 'answer', 'note']), ...section('Progress', ['update'], true)];
@@ -278,7 +281,7 @@ async function show(opened) {
   split = false;
   $('error').textContent = '';
   say('');
-  await document.fonts.load('12px "Geist Mono"');
+  await document.fonts.load('12px "JetBrains Mono"');
   for (const [id, p] of Object.entries(panes)) {
     if (!p.term.element) { p.term.open(p.box); new ResizeObserver(() => p.fit.fit()).observe(p.box); }
     p.fit.fit();
@@ -424,6 +427,7 @@ async function combine() {
   $('reviewTitle').focus();
 }
 $('reviewRun').onclick = $('recombine').onclick = combine;
+$('showMerge').onclick = () => { if (view !== 'review' || split) combine(); };
 
 $('resolve').onclick = async () => {
   const { agent, branch } = conflict;

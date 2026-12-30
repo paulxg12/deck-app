@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/Deck.png" width="128" alt="Deck logo: a dinosaur with a row of cards along its back"></p>
+<p align="center"><img src="assets/Deck.png" width="128" alt="Deck icon: three letter Ds dealt like cards"></p>
 
 <h1 align="center">Deck</h1>
 

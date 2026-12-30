@@ -291,7 +291,7 @@ ipcMain.handle('agent:stopAll', () => {
 
 const isMac = process.platform === 'darwin';
 // Windows and Linux draw their window buttons over Deck's title bar, so they follow its theme.
-const BUTTONS = { dark: { color: '#0d0d0d', symbolColor: '#a3a3a3', height: 38 }, light: { color: '#e9e8e6', symbolColor: '#5c5957', height: 38 } };
+const BUTTONS = { dark: { color: '#0b4a38', symbolColor: '#fff1dc', height: 44 }, light: { color: '#f7b9d0', symbolColor: '#08241c', height: 44 } };
 ipcMain.on('window:theme', (_, name) => { if (!isMac && Object.hasOwn(BUTTONS, name)) win?.setTitleBarOverlay(BUTTONS[name]); });
 
 // No Reload or developer tools: reloading the window would blank every terminal.
@@ -311,7 +311,7 @@ app.whenReady().then(() => {
   app.dock?.setIcon(path.join(__dirname, '..', 'assets', 'Deck.png'));
   win = new BrowserWindow({
     width: 1360, height: 860, minWidth: 900, minHeight: 560,
-    backgroundColor: '#0d0d0d', ...(isMac ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } } : { titleBarStyle: 'hidden', titleBarOverlay: BUTTONS.dark, icon: path.join(__dirname, '..', 'assets', 'Deck.png') }),
+    backgroundColor: '#0b4a38', ...(isMac ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 15 } } : { titleBarStyle: 'hidden', titleBarOverlay: BUTTONS.dark, icon: path.join(__dirname, '..', 'assets', 'Deck.png') }),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true }
   });
   let closing = false;

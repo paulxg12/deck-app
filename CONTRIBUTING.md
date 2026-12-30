@@ -43,7 +43,7 @@ detection, not the window itself. Check interface changes by hand.
 | `bridge.js` | Connects Antigravity to the room over stdio |
 | `run.js` | Plans, task worktrees, combining, testing and merging |
 | `send.js` | Detects when an agent is asking a question, so Deck does not answer it |
-| `fonts/` | Bundled Geist fonts and their licence |
+| `fonts/` | Bundled fonts (Dela Gothic One, Familjen Grotesk, JetBrains Mono) and their licence |
 
 Tests are in `test/`, images in `assets/` and `docs/`. [ROADMAP.md](ROADMAP.md) says what comes next.
 

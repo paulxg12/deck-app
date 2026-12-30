@@ -1,24 +1,26 @@
 <!doctype html>
 <!-- Source of background.png and background@2x.png, the Mac installer window. Screenshot it at 640 x 440, 1x and 2x.
-     The app sits at 150,236 and Applications at 490,236 (see build.dmg in package.json). Finder hides the bottom 32px. -->
+     The app sits at 150,236 and Applications at 490,236 (see build.dmg in package.json). Finder hides the bottom 32px.
+     Finder writes the icon names in black, so the background has to stay light. -->
 <meta charset="utf-8">
 <style>
-@font-face{font-family:Geist;src:url(../src/fonts/geist.woff2);font-weight:100 900}
-body{margin:0;width:640px;height:440px;overflow:hidden;background:#ece8da}
+@font-face{font-family:"Dela Gothic One";src:url(../src/fonts/dela-gothic-one.woff2)}
+body{margin:0;width:640px;height:440px;overflow:hidden;background:#f7b9d0}
 svg{display:block}
-text{font:800 32px Geist;letter-spacing:-.045em;fill:#2348e5;text-anchor:middle}
+text{font:400 27px "Dela Gothic One";fill:#0b4a38;text-anchor:middle}
 </style>
 <svg width="640" height="440" viewBox="0 0 640 440">
-  <text x="150" y="78">Drag me</text>
-  <text x="490" y="78">Drop me here</text>
-  <rect x="406" y="158" width="168" height="186" rx="30" fill="#f7f4ea" stroke="#2348e5" stroke-width="3" stroke-dasharray="11 9" stroke-linecap="round"/>
-  <g id="cards"></g>
+  <text x="150" y="80">Drag me</text>
+  <text x="490" y="80">Drop me here</text>
+  <rect x="400" y="152" width="180" height="194" rx="22" fill="#fff1dc"/>
+  <g id="cards" fill-rule="evenodd"></g>
 </svg>
 <script>
-// Cards leave the dinosaur's back, tumble over and land in the folder. The last one is the yellow one.
+// Cards are dealt from the app to the folder. The last one is the card you chose.
+const D="M155.8 53.9L153.2 46.7L151.8 43.3L148.5 37.1L146.4 33.7L142.2 28L137.1 22.2L134.5 19.7L129.1 15.2L122.7 10.9L116.5 7.5L112.9 5.9L106.3 3.4L102.7 2.4L95.5 0.9L91.5 0.4L84.2 0L76.8 0.3L6 10.2L4.7 10.5L3.4 11.1L1.8 12.4L1 13.5L0.4 14.7L0 16.7L0.1 18.1L25.9 202.3L26.5 204.3L27.2 205.4L28.1 206.5L29.2 207.3L31.1 208.1L32.5 208.3L33.9 208.2L101.1 198.8L105 198.1L111.8 196.5L115.6 195.3L122.1 192.6L125.8 190.8L131.8 187.3L135.1 185L140.6 180.6L143.5 177.8L148.3 172.7L150.8 169.5L154.7 163.7L158.2 157.2L159.9 153.6L162.3 147L163.4 143.1L164.9 135.9L165.6 128.9L165.7 121.6L165 114L158.1 64.5L157.4 60.8L155.8 53.9ZM75.4 44.9H77.2L79.5 45.3L81.4 46L83.4 47.1L85.1 48.7L86.2 50.1L87.2 51.9L87.8 53.6L100.4 142.5V145L100.1 147.3L99.3 149.4L98 151.4L96.5 153.1L94.6 154.4L92.5 155.4L89.9 155.9L87.7 156L85.4 155.7L83.7 155.1L81.7 154.1L80.1 152.8L78.6 151L77.7 149.5L76.9 147.3L64.3 58.4L64.2 55.9L64.6 53.6L65.4 51.5L66.9 49.1L68.6 47.5L70.7 46.1L72.9 45.3L75.4 44.9Z";
 const at=(t,a,b,c)=>(1-t)**2*a+2*(1-t)*t*b+t*t*c;
-const N=6;let s='';
-for(let i=0;i<N;i++){const t=i/(N-1),x=at(t,204,318,424),y=at(t,166,62,172),k=.62+.5*t,r=-38+t*178;
- s+=`<rect x="-13" y="-18" width="26" height="36" rx="6" fill="${i===N-1?'#f4cf45':'#2348e5'}" transform="translate(${x} ${y}) rotate(${r}) scale(${k})"/>`}
+const N=5;let s='';
+for(let i=0;i<N;i++){const t=i/(N-1),x=at(t,232,316,384),y=at(t,178,70,176),r=-30+t*68;
+ s+=`<path d="${D}" fill="${i===N-1?'#ff5a36':'#0b4a38'}" transform="translate(${x} ${y}) rotate(${r}) scale(${.13+.06*t}) translate(-83 -104)"/>`}
 document.getElementById('cards').innerHTML=s;
 </script>
