@@ -67,6 +67,7 @@ blockquote footer{margin-top:32px}blockquote footer b{display:block;color:var(--
 .get-list h3{font-size:clamp(28px,3vw,40px)}.get-list p{color:var(--mid);margin-bottom:auto;padding-bottom:28px}
 #run .big{margin-top:22px}
 .term{border:1px solid var(--line);border-radius:18px;padding:28px}.term pre{overflow-x:auto;font:15px/2 var(--mono);font-variant-ligatures:none;margin-bottom:20px}
+.quick{display:grid;grid-template-columns:1fr auto;gap:20px 28px;align-items:center;margin-top:clamp(40px,5vw,64px)}.quick p{color:var(--mid);margin-top:8px}.quick pre{grid-row:2;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:14px 0}.quick div{grid-column:1/-1}.quick+.get-list{margin-top:16px}
 .end .wrap{display:flex;flex-direction:column;align-items:center;text-align:center}
 .end .fan{width:min(620px,100%);height:auto;aspect-ratio:577/319;color:var(--blush);margin-bottom:clamp(56px,8vw,110px)}
 
@@ -88,6 +89,7 @@ body>footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}body>footer p{flex:1
 @media(max-width:860px){
  .wrap{width:calc(100% - 40px)}nav .wrap{gap:20px;height:76px}nav .opt{display:none}
  .split,.cols,.three,.get-list{grid-template-columns:minmax(0,1fr)}
+ .quick{grid-template-columns:minmax(0,1fr)}.quick .btn{grid-row:3}
  .deal{width:62%}.suits{grid-template-columns:1fr 1fr}
  .log li{grid-template-columns:minmax(0,1fr)}.three{gap:24px}
  /* Phones see the part of the app that matters, not a shrunken window. */

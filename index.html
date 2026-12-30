@@ -92,8 +92,9 @@
 <section class="felt" id="download"><div class="wrap">
  <h2>Download Deck</h2>
  <p class="big">You also need Git and at least one of Claude Code, Codex or Antigravity, installed and signed in.</p>
+ <div class="term quick"><div><h3>On a Mac, use Terminal</h3><p>The quickest way, with no macOS warning. Run it again to update. <a href="install.sh">Read the script</a> first if you like.</p></div><pre tabindex="0" aria-label="Mac install command"><code>curl -fsSL https://paulxg12.github.io/deck-app/install.sh | sh</code></pre><button class="btn main copy" type="button">Copy</button></div>
  <ul class="get-list">
-  <li><h3>Mac</h3><p>M1 or newer is an Apple chip. The first time, macOS says “Deck” Not Opened. Choose Done, not Move to Bin. Then open System Settings, Privacy &amp; Security, scroll down and choose Open Anyway. You only do this once.</p><a class="btn main" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck-arm64.dmg">Apple chip .dmg</a><a class="btn" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck-x64.dmg">Intel .dmg</a></li>
+  <li><h3>Mac</h3><p>M1 or newer is an Apple chip. Downloaded here, macOS says “Deck” Not Opened. Choose Done, then open System Settings, Privacy &amp; Security, and choose Open Anyway.</p><a class="btn main" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck-arm64.dmg">Apple chip .dmg</a><a class="btn" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck-x64.dmg">Intel .dmg</a></li>
   <li><h3>Windows</h3><p>Nobody has tried it on a real PC yet. If Windows warns you, choose More info, then Run anyway.</p><a class="btn main" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck-Setup.exe">64-bit .exe</a></li>
   <li><h3>Linux</h3><p>Nobody has tried it on a real PC yet. Make the AppImage executable before you open it.</p><a class="btn main" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck.deb">Ubuntu, Debian .deb</a><a class="btn" href="https://github.com/paulxg12/deck-app/releases/latest/download/Deck.AppImage">Other .AppImage</a></li>
  </ul>
@@ -102,10 +103,10 @@
 
 <section class="blush" id="run"><div class="wrap split">
  <div><h2>Take it apart. Make it yours.</h2><p class="big">Every line is open source. You need Node 22 or newer, Git, and at least one of the three agents.</p><div class="acts"><a class="btn" href="https://github.com/paulxg12/deck-app">Read the code</a><a class="btn" href="https://github.com/paulxg12/deck-app/blob/main/CONTRIBUTING.md">Help build it</a></div></div>
- <div class="term night"><pre tabindex="0" aria-label="Install commands"><code id="cmd">git clone https://github.com/paulxg12/deck-app.git
+ <div class="term night"><pre tabindex="0" aria-label="Install commands"><code>git clone https://github.com/paulxg12/deck-app.git
 cd deck-app
 npm install
-npm start</code></pre><button class="btn" id="copy" type="button">Copy</button></div>
+npm start</code></pre><button class="btn copy" type="button">Copy</button></div>
 </div></section>
 
 <section class="felt end"><div class="wrap"><svg class="fan" aria-hidden="true"><use href="#fan"/></svg><h2>Your call</h2><div class="acts"><a class="btn main get" href="#download">Download Deck</a><a class="btn" href="releases.html">See what’s new</a></div></div></section>
@@ -120,10 +121,10 @@ play.onclick=()=>{film.play();film.focus()};
 document.getElementById('watch').onclick=play.onclick;
 film.onplay=()=>{film.muted=false;film.volume=1;film.controls=play.hidden=true};
 film.onended=()=>{film.load();film.controls=play.hidden=false};
-const copy=document.getElementById('copy');
-copy.onclick=async()=>{
- try{await navigator.clipboard.writeText(document.getElementById('cmd').textContent);copy.textContent='Copied'}
- catch{getSelection().selectAllChildren(document.getElementById('cmd'));copy.textContent='Selected'}
+for(const copy of document.querySelectorAll('.copy'))copy.onclick=async()=>{
+ const cmd=copy.parentElement.querySelector('code');
+ try{await navigator.clipboard.writeText(cmd.textContent);copy.textContent='Copied'}
+ catch{getSelection().selectAllChildren(cmd);copy.textContent='Selected'}
  setTimeout(()=>copy.textContent='Copy',2000)};
 </script>
 <footer><div class="wrap"><p>Made by Prince Raymond Paul. Claude Code, Codex and Antigravity belong to their owners, and Deck is not affiliated with them.</p><a href="releases.html">Releases</a><a href="https://github.com/paulxg12/deck-app">GitHub</a><a href="https://github.com/paulxg12/deck-app/issues">Report a problem</a></div></footer>
