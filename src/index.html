@@ -94,7 +94,7 @@
         <div class="ra"><button class="btn pri" id="merge" type="button" hidden></button><button class="btn" id="recombine" type="button">Combine again</button></div>
       </div></div>
     </div>
-    <section id="plan" class="paper" aria-labelledby="planTitle" hidden>
+    <section id="plan" aria-labelledby="planTitle" hidden>
       <h2 id="planTitle"><svg aria-hidden="true"><use href="#s-plan"/></svg>The plan</h2>
       <p id="warn" role="alert"></p>
       <div id="plantasks"></div>
@@ -102,7 +102,7 @@
     </section>
     <div id="dock" hidden>
       <p id="note" role="status"></p>
-      <form class="comp paper" id="composer">
+      <form class="comp" id="composer">
         <textarea id="message" rows="1" aria-label="Message"></textarea>
         <div class="cf">
           <span class="low" id="hint"></span>
@@ -124,7 +124,7 @@
       <input id="entry" maxlength="1000" aria-label="Add a note to the shared room" placeholder="Add a note, then press Enter">
     </form>
   </aside>
-  <aside id="explain" class="paper" hidden aria-label="Explain code">
+  <aside id="explain" hidden aria-label="Explain code">
     <div class="rh"><h2>Explain code</h2><span class="gap"></span><button class="ib" id="closeExplain" type="button" aria-label="Close" title="Close"><svg><use href="#x"/></svg></button></div>
     <div class="ex">
       <form id="explainForm">

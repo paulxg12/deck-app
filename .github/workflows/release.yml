@@ -1,0 +1,27 @@
+# Drafts a release from the installers of a finished Build run. Run it by hand; a person publishes the draft.
+name: Draft release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The Build run to take installers from
+        required: true
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - run: |
+          sha=$(gh run view "$RUN_ID" --json conclusion,headBranch,headSha,workflowName -q 'select(.conclusion=="success" and .headBranch=="main" and .workflowName=="Build")|.headSha')
+          test -n "$sha"
+          version=$(gh api "repos/$GH_REPO/contents/package.json?ref=$sha" -H 'Accept: application/vnd.github.raw' | jq -er .version)
+          gh run download "$RUN_ID" -D files
+          find files -type f -exec mv {} . \;
+          sha256sum Deck-arm64.dmg Deck-x64.dmg Deck-Setup.exe Deck.deb Deck.AppImage
+          gh release create "v$version" --draft --target "$sha" --title "Deck $version" --notes "" Deck-arm64.dmg Deck-x64.dmg Deck-Setup.exe Deck.deb Deck.AppImage

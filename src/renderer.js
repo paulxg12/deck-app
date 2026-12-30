@@ -32,8 +32,8 @@ let testing = false;
 let passed = null; // null until the tests have run
 
 const TERM_THEMES = {
-  dark: { background: '#08241c', foreground: '#fff1dc', cursor: '#f7b9d0', cursorAccent: '#08241c', selectionBackground: '#ff5a36', selectionForeground: '#08241c' },
-  light: { background: '#fff1dc', foreground: '#08241c', cursor: '#0b4a38', cursorAccent: '#fff1dc', selectionBackground: '#ff5a36', selectionForeground: '#08241c' }
+  dark: { background: '#0c0c0c', foreground: '#f3f3f3', cursor: '#f7b9d0', cursorAccent: '#0c0c0c', selectionBackground: '#0b4a38', selectionForeground: '#ffffff' },
+  light: { background: '#ffffff', foreground: '#111111', cursor: '#0b4a38', cursorAccent: '#ffffff', selectionBackground: '#f7b9d0', selectionForeground: '#111111' }
 };
 const theme = () => document.documentElement.dataset.theme;
 
