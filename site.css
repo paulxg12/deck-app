@@ -37,6 +37,8 @@ nav .logo{margin-right:auto;color:var(--blush);padding:0}nav .logo svg{width:122
 .deal{width:min(100%,400px);height:auto;margin-inline:auto;overflow:visible}
 .shot{margin-top:clamp(48px,6vw,88px)}
 .shot img{width:100%;border-radius:clamp(10px,1.6vw,22px)}.shot img{border:1px solid var(--line)}
+.film{position:relative}.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:clamp(10px,1.6vw,22px)}
+.film .btn{position:absolute;top:0;left:50%;margin-top:45%;translate:-50% -50%;white-space:nowrap}.film .btn[hidden]{display:none}
 .shot figcaption{margin-top:14px;font-size:15px}
 .hero{padding-bottom:clamp(56px,7vw,104px)}
 
