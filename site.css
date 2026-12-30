@@ -2,56 +2,53 @@
 @font-face{font-family:"Familjen Grotesk";src:url(assets/familjen-grotesk.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(assets/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{--felt:#0b4a38;--blush:#f7b9d0;--card:#fff1dc;--ember:#ff5a36;--night:#08241c;--claude:#d97757;--head:"Dela Gothic One",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
-/* A colour block sets its own ink. These are the pairs the brand guide allows. */
-.felt{--bg:var(--felt);--ink:var(--card);--suit:var(--blush);--line:#326552}
-.blush{--bg:var(--blush);--ink:var(--night);--suit:var(--felt);--line:#d18fa9}
-.card{--bg:var(--card);--ink:var(--night);--suit:var(--felt);--line:#dccdb2}
-.ember{--bg:var(--ember);--ink:var(--night);--suit:var(--night);--line:#c23f20}
-.night{--bg:var(--night);--ink:var(--card);--suit:var(--blush);--line:#30453b}
+/* Black and white carry the page. The brand colours are kept for the logo, the cards, the suits and the main button. */
+.felt,.night,.blush,.ember{--bg:#0c0c0c;--ink:#f3f3f3;--mid:#b0b0b0;--suit:var(--blush);--line:#2b2b2b}
+.card{--bg:#fff;--ink:#111;--mid:#4d4d4d;--suit:var(--felt);--line:#dedede}
 .felt,.blush,.card,.ember,.night{background:var(--bg);color:var(--ink)}
 *{box-sizing:border-box;margin:0;padding:0}
-html{background:var(--felt);scroll-behavior:smooth;scroll-padding-top:84px}
+html{background:#0c0c0c;scroll-behavior:smooth;scroll-padding-top:84px}
 body{font:500 17px/1.5 "Familjen Grotesk",system-ui,sans-serif;color:var(--night);-webkit-font-smoothing:antialiased;overflow-x:clip}
 img,svg{display:block;max-width:100%}img{height:auto}svg{fill:currentColor}ul,ol{list-style:none}a{color:inherit;text-underline-offset:.18em}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:6px}
-::selection{background:var(--ember);color:var(--night)}
+::selection{background:var(--felt);color:#fff}
 .sprite{position:absolute;width:0;height:0}
 .wrap{width:min(1240px,100% - 48px);margin-inline:auto}
 h1,h2,h3{font-family:var(--head);font-weight:400;line-height:1.08;text-wrap:balance}
 h1{font-size:clamp(42px,6.6vw,96px)}h2{font-size:clamp(34px,4.6vw,64px)}h3{font-size:clamp(22px,2vw,28px)}
-.felt h1,.felt h2{color:var(--card)}.card h2,.blush h2,.card h3,.blush h3{color:var(--felt)}.night h2,.night h3{color:var(--blush)}
+.felt h1,.felt h2,.blush h2{color:var(--card)}.card h2{color:var(--felt)}
 section{padding-block:clamp(72px,9vw,136px)}
-.big{font-size:clamp(18px,1.6vw,22px);line-height:1.45;max-width:36em;text-wrap:pretty}
-.fine{font-size:15px;max-width:44em;margin-top:28px}
+.big{font-size:clamp(18px,1.6vw,22px);line-height:1.45;max-width:36em;text-wrap:pretty;color:var(--mid)}
+.fine{font-size:15px;max-width:44em;margin-top:28px;color:var(--mid)}
 .split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:center}.split.top{align-items:end}
 
-nav{position:sticky;top:0;z-index:9;background:var(--felt);color:var(--card)}
+nav{position:sticky;top:0;z-index:9;background:#0c0c0c;color:#f3f3f3;border-bottom:1px solid #2b2b2b}
 nav .wrap{display:flex;align-items:center;gap:28px;height:84px;font-weight:600}
 nav a{text-decoration:none;padding:8px 0}nav a:hover,nav [aria-current]{text-decoration:underline;text-decoration-thickness:2px}
 nav .logo{margin-right:auto;color:var(--blush);padding:0}nav .logo svg{width:122px;height:68px}
 
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;border-radius:14px;border:2px solid var(--ink);background:none;color:var(--ink);font:700 17px "Familjen Grotesk",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 22px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font:700 17px "Familjen Grotesk",system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .btn:hover{background:var(--ink);color:var(--bg)}
-.btn.main{background:var(--ember);border-color:var(--ember);color:var(--night)}.btn.main:hover{background:var(--card);border-color:var(--card)}
-.card .btn.main:hover,.blush .btn.main:hover{background:var(--felt);border-color:var(--felt);color:var(--card)}
+.btn.main{background:var(--ember);border-color:var(--ember);color:var(--night)}.btn.main:hover{background:#ff6f4f;border-color:#ff6f4f}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
 
 .hero{padding-top:clamp(24px,4vw,56px)}
 .hero .big{margin-top:28px}.hero .fine{margin-top:20px}
 .deal{width:min(100%,400px);height:auto;margin-inline:auto;overflow:visible}
 .shot{margin-top:clamp(48px,6vw,88px)}
-.shot img{width:100%;border-radius:clamp(10px,1.6vw,22px)}.hero .shot img{box-shadow:0 0 0 2px var(--line)}
+.shot img{width:100%;border-radius:clamp(10px,1.6vw,22px)}.shot img{border:1px solid var(--line)}
 .shot figcaption{margin-top:14px;font-size:15px}
 .hero{padding-bottom:clamp(56px,7vw,104px)}
 
-.suits{display:grid;grid-template-columns:repeat(4,1fr);padding:0}
+.suits{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;padding:1px 0;background:#2b2b2b}
 .suits>div{padding:clamp(40px,5vw,84px) clamp(20px,2.4vw,44px) clamp(44px,5vw,88px)}
-.suits svg{height:clamp(120px,15vw,240px);width:100%;color:var(--suit)}
-.suits h2{font-size:clamp(28px,3vw,46px);margin:clamp(32px,5vw,80px) 0 14px;color:var(--suit)}
+.suits svg{height:clamp(96px,9vw,144px);width:100%;color:var(--suit)}
+.suits h2{font-size:clamp(24px,2.4vw,36px);margin:clamp(28px,3vw,48px) 0 12px;color:var(--card)}.suits p{color:var(--mid)}
+.suits>div{--bg:#0c0c0c;--ink:#f3f3f3;--mid:#b0b0b0}.suits>:nth-child(1){--suit:var(--card)}.suits>:nth-child(2),.suits>:nth-child(4){--suit:var(--blush)}.suits>:nth-child(3){--suit:var(--ember)}
 
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-top:clamp(40px,5vw,64px)}.three h3{margin-bottom:8px}
 .hand{display:flex;justify-content:center;padding:clamp(56px,7vw,96px) 0 clamp(64px,8vw,110px)}
-.hand li{width:clamp(150px,21vw,270px);aspect-ratio:.72;border-radius:clamp(16px,2vw,26px);padding:clamp(16px,2vw,28px);display:flex;flex-direction:column;background:var(--card);color:var(--night);box-shadow:0 0 0 3px var(--felt);transform-origin:50% 160%}
+.hand li{width:clamp(150px,18vw,230px);aspect-ratio:.72;border-radius:clamp(16px,2vw,26px);padding:clamp(16px,2vw,28px);display:flex;flex-direction:column;background:var(--card);color:var(--night);box-shadow:0 0 0 3px var(--bg);transform-origin:50% 160%}
 .hand li:nth-child(1){rotate:-8deg}.hand li:nth-child(2){translate:0 -28px}.hand li:nth-child(3){rotate:8deg}
 .hand svg{width:44%;height:auto;aspect-ratio:1;margin-bottom:auto}.hand b{font-size:clamp(17px,1.8vw,24px);line-height:1.2}.hand code{font:14px var(--mono);margin-top:4px}
 svg:has(>use[href="#a-claude"]){color:var(--claude);fill:var(--claude)}
@@ -60,27 +57,23 @@ svg:has(>use[href="#a-claude"]){color:var(--claude);fill:var(--claude)}
 blockquote p{font-size:clamp(22px,2.5vw,36px);line-height:1.32;text-wrap:pretty}
 blockquote footer{margin-top:32px}blockquote footer b{display:block;color:var(--blush)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,6vw,96px);margin-top:clamp(40px,5vw,64px)}
-.cols h3{margin-bottom:16px}.cols li{padding:14px 0;border-top:2px solid var(--line)}
+.cols h3{margin-bottom:16px}.cols li{padding:14px 0;border-top:1px solid var(--line)}
 
 #download .big{margin-top:24px}
 .get-list{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:clamp(40px,5vw,64px)}
-.get-list li{border-radius:22px;padding:32px 28px 28px;display:flex;flex-direction:column;gap:12px}
-.get-list h3{font-size:clamp(28px,3vw,40px)}.get-list p{margin-bottom:auto;padding-bottom:28px}
+.get-list li{border:1px solid var(--line);border-radius:18px;padding:32px 28px 28px;display:flex;flex-direction:column;gap:12px}
+.get-list h3{font-size:clamp(28px,3vw,40px)}.get-list p{color:var(--mid);margin-bottom:auto;padding-bottom:28px}
 #run .big{margin-top:22px}
-.term{border-radius:22px;padding:28px}.term pre{overflow-x:auto;font:15px/2 var(--mono);font-variant-ligatures:none;margin-bottom:20px}
+.term{border:1px solid var(--line);border-radius:18px;padding:28px}.term pre{overflow-x:auto;font:15px/2 var(--mono);font-variant-ligatures:none;margin-bottom:20px}
 .end .wrap{display:flex;flex-direction:column;align-items:center;text-align:center}
 .end .fan{width:min(620px,100%);height:auto;aspect-ratio:577/319;color:var(--blush);margin-bottom:clamp(56px,8vw,110px)}
 
-.cardback{display:grid;grid-template-columns:repeat(10,1fr);background:var(--card)}
-.cardback svg{width:100%;height:auto;aspect-ratio:1;padding:23%;background:var(--card);color:var(--felt)}
-.cardback svg:nth-child(20n+2),.cardback svg:nth-child(20n+4),.cardback svg:nth-child(20n+6),.cardback svg:nth-child(20n+8),.cardback svg:nth-child(20n+10),.cardback svg:nth-child(20n+11),.cardback svg:nth-child(20n+13),.cardback svg:nth-child(20n+15),.cardback svg:nth-child(20n+17),.cardback svg:nth-child(20n+19){background:var(--blush)}
-.cardback svg:nth-child(4n+1){color:var(--ember)}
-body>footer{background:var(--night);color:var(--card);padding:36px 0;font-size:15px}
+body>footer{background:#0c0c0c;color:#b0b0b0;border-top:1px solid #2b2b2b;padding:36px 0;font-size:15px}
 body>footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}body>footer p{flex:1 1 380px}
 
 .rel{padding:clamp(48px,7vw,104px) 0}.rel .big{margin-top:24px}
 .rel+section{padding-top:clamp(40px,5vw,72px)}
-.log{max-width:980px}.log li{display:grid;grid-template-columns:200px 1fr;gap:8px 32px;border-top:2px solid var(--line);padding:32px 0}.log li:first-child{border:0}
+.log{max-width:980px}.log li{display:grid;grid-template-columns:200px 1fr;gap:8px 32px;border-top:1px solid var(--line);padding:32px 0}.log li:first-child{border:0}
 .log h2{font-size:clamp(22px,2.2vw,30px);margin-bottom:10px}.log time{display:block;font-size:15px}
 
 /* The hero's hand is dealt once, one card at a time. */
@@ -98,6 +91,4 @@ body>footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}body>footer p{flex:1
  /* Phones see the part of the app that matters, not a shrunken window. */
  .shot img{aspect-ratio:1.05;object-fit:cover;object-position:100% 0}
  .hand li{width:29vw;padding:12px;aspect-ratio:.62;rotate:none!important}.hand li:nth-child(1){transform:rotate(-4deg)}.hand li:nth-child(3){transform:rotate(4deg)}.hand li+li{margin-left:-6px}.hand b{font-size:15px}.shot .plan{object-position:67% 100%}
- .cardback{grid-template-columns:repeat(5,1fr)}
- .cardback svg{background:var(--card)!important}.cardback svg:nth-child(even){background:var(--blush)!important}
 }
